@@ -26,6 +26,14 @@ export const ANCHOR_PAGE = '/pages/anchor-home/index'
 export const SERVICE_PAGE = '/pages/wxkf-workbench/index'
 // 客服数据看板
 export const SERVICE_DASHBOARD_PAGE = '/pages/wxkf-dashboard/index'
+// 客服账号与接待人员管理
+export const SERVICE_ACCOUNT_PAGE = '/pages/wxkf-account/index'
+// 访客消息检索与分析
+export const SERVICE_MESSAGE_PAGE = '/pages/wxkf-message/index'
+// 扣子答不出 · 触发人工
+export const SERVICE_COZE_FALLBACK_PAGE = '/pages/wxkf-coze-fallback/index'
+// 客服多维度统计分析
+export const SERVICE_ANALYSIS_PAGE = '/pages/wxkf-analysis/index'
 // 主播登录页
 export const LOGIN_PAGE = '/pages/anchor-login/index'
 
@@ -177,6 +185,11 @@ export default {
 	HOME_PAGE,
 	ANCHOR_PAGE,
 	SERVICE_PAGE,
+	SERVICE_DASHBOARD_PAGE,
+	SERVICE_ACCOUNT_PAGE,
+	SERVICE_MESSAGE_PAGE,
+	SERVICE_COZE_FALLBACK_PAGE,
+	SERVICE_ANALYSIS_PAGE,
 	LOGIN_PAGE,
 	isLogged,
 	currentPath,

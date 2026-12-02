@@ -24,7 +24,7 @@ export const getSessionMessages = (params) => get(`${P}/session/messages`, param
 export const sendSessionMessage = (params) => post(`${P}/session/send`, params)
 
 // 发送文件/图片（服务端判定 image/video/file，含 2M/10M/20M 限制）
-export const sendSessionFile = (filePath, formData) => upload(`${P}/session/sendFile`, filePath, formData)
+export const sendSessionFile = (filePath, formData, fileName) => upload(`${P}/session/sendFile`, filePath, formData, 'file', fileName)
 
 // 发送图文链接
 export const sendSessionLink = (params) => post(`${P}/session/sendLink`, params)
@@ -86,8 +86,10 @@ export const analyzeVoice = (params) => post(`${P}/voice/analyze`, params)
 
 // 取媒体二进制：uni 端用 uni.request responseType 自行处理，这里仅暴露 URL
 export const mediaGetUrl = (params) => {
-	const qs = Object.keys(params || {})
-		.map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(params[k])}`)
+	// _v=2 与后台一致：服务端装 ffmpeg 后换缓存 key，避免客户端仍用旧的 AMR 响应
+	const query = Object.assign({ _v: 2 }, params || {})
+	const qs = Object.keys(query)
+		.map((k) => `${encodeURIComponent(k)}=${encodeURIComponent(query[k])}`)
 		.join('&')
 	return `${BASE_URL}${P}/media/get${qs ? '?' + qs : ''}`
 }
@@ -97,11 +99,44 @@ export const mediaGetUrl = (params) => {
 // 后台 /knowledge/save，uni 端补 /admin 前缀
 export const saveKnowledge = (params) => post('/admin/knowledge/save', params)
 
+// ===================== 客服账号 / 接待人员 / 联系我链接 =====================
+
+export const getAccountList = () => get(`${P}/account/list`)
+export const addAccount = (params) => post(`${P}/account/add`, params)
+export const updateAccount = (params) => post(`${P}/account/update`, params)
+export const deleteAccount = (params) => post(`${P}/account/delete`, params)
+export const addServicer = (params) => post(`${P}/servicer/add`, params)
+export const deleteServicer = (params) => post(`${P}/servicer/delete`, params)
+export const addContactWay = (params) => post(`${P}/contact/add`, params)
+
+// 客服头像上传：后端 media/upload 按 multipart 收 file + type=image，返回 { media_id }
+export const uploadKfMedia = (filePath, formData = {}, fileKey = 'file') =>
+	upload(`${P}/media/upload`, filePath, formData, fileKey)
+
+// ===================== 访客消息列表 / 整体分析 / AI 分析 =====================
+
+// 列表：page/pageSize + visitor/keyword/direction/msg_type/intent/open_kfid/admin_name/
+// start_time/end_time/recalled/sort_by/sort_order/with_options
+export const getMessageList = (params) => get(`${P}/message/list`, params)
+
+// 整体分析：同一套筛选(不分页/不排序)，按用户分组还原对话轮次
+export const getMessageAnalysis = (params) => get(`${P}/message/analysis`, params)
+
+// AI 分析：POST，工作流通常 10~60 秒（后端已放宽超时）
+export const analyzeMessagesAI = (params) => post(`${P}/message/aiAnalysis`, params)
+
+// ===================== 扣子答不出 · 触发人工 =====================
+
+export const getCozeFallbackList = (params) => get(`${P}/cozeFallback/list`, params)
+
 // ===================== 数据看板 =====================
 
 // 一次拿到概览 + 趋势 + 管理员回复排行 + 访客消息排行
 // days: 1=今日 / 7/30/90=近N天 / 3650=全部时间（>90 视为全部时间）
 export const getDashboardStat = (params) => get(`${P}/dashboard/stat`, params)
+
+// 多维度统计分析：周几活跃/时段热力/响应时效/AI人工分流/并发峰值/等待时长/效率等
+export const getDashboardAnalysis = (params) => get(`${P}/dashboard/analysis`, params)
 
 export default {
 	getSessionList,
@@ -131,5 +166,18 @@ export default {
 	analyzeVoice,
 	mediaGetUrl,
 	saveKnowledge,
-	getDashboardStat
+	getDashboardStat,
+	getAccountList,
+	addAccount,
+	updateAccount,
+	deleteAccount,
+	addServicer,
+	deleteServicer,
+	addContactWay,
+	uploadKfMedia,
+	getMessageList,
+	getMessageAnalysis,
+	analyzeMessagesAI,
+	getCozeFallbackList,
+	getDashboardAnalysis
 }

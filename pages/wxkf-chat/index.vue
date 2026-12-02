@@ -18,6 +18,7 @@
 				<view class="ch-act" @click="openRemark">备</view>
 				<view class="ch-act" @click="openOrders">单</view>
 				<view class="ch-act" @click="openProfile">析</view>
+				<view class="ch-act" @click="handleManualSync">同</view>
 				<view class="ch-act" @click="openTakeover">接</view>
 			</view>
 		</view>
@@ -64,7 +65,7 @@
 				</view>
 
 				<view v-for="(m, i) in displayMessages" :key="m.id || m.msgid || i" :id="'msg-' + i" class="msg-row"
-					:class="{ right: m.direction == 2, hit: m._isHit }">
+					:class="{ right: m.direction == 2, hit: m._isHit, highlight: isHighlighted(m) }">
 					<!-- 会话分隔条 -->
 					<view v-if="showDivider(m, i)" class="session-divider">{{ dividerText(m) }}</view>
 
@@ -81,13 +82,15 @@
 						<view v-else-if="m.msg_type === 'image'" class="msg-media" @click="previewImage(m)">
 							<image class="msg-img" :src="mediaSrc(m)" mode="widthFix" />
 						</view>
-						<!-- 语音：点击播放，旁边保留转文字入口 -->
+						<!-- 语音：点击播放，三个处理动作（转文字 / 分析意愿 / 生成回答）与后台一致 -->
 						<view v-else-if="m.msg_type === 'voice'" class="msg-voice">
 							<view class="voice-play" @click="toggleVoice(m)">
 								<text class="voice-ico">{{ voiceLoadingKey === mediaKeyOf(m) ? '…' : (voicePlayingKey === mediaKeyOf(m) ? '⏸' : '▶') }}</text>
 								<text>{{ voiceLoadingKey === mediaKeyOf(m) ? '加载中…' : (voicePlayingKey === mediaKeyOf(m) ? '播放中' : '语音 · 点击播放') }}</text>
 							</view>
-							<text class="voice-asr" @click.stop="analyzeVoiceMsg(m)">转文字</text>
+							<text class="voice-asr" @click.stop="analyzeVoiceMsg(m, 'asr')">转文字</text>
+							<text class="voice-asr" @click.stop="analyzeVoiceMsg(m, 'intent')">意愿</text>
+							<text class="voice-asr" @click.stop="analyzeVoiceMsg(m, 'reply')">回答</text>
 						</view>
 						<!-- 视频 -->
 						<view v-else-if="m.msg_type === 'video'" class="msg-media" @click="previewVideo(m)">
@@ -233,21 +236,47 @@
 			</view>
 		</view>
 
-		<!-- ===== 弹层：语音分析结果 ===== -->
+		<!-- ===== 弹层：语音处理（转文字 / 分析意愿 / 生成回答 共用） ===== -->
 		<view v-if="voiceVisible" class="gf-mask" @click="voiceVisible = false">
 			<view class="gf-sheet sheet-wide" @click.stop>
-				<view class="gf-sheet-hd"><text>语音处理</text><text class="gf-sheet-x" @click="voiceVisible = false">✕</text></view>
+				<view class="gf-sheet-hd"><text>{{ voiceModeTitle }}</text><text class="gf-sheet-x" @click="voiceVisible = false">✕</text></view>
 				<scroll-view scroll-y class="gf-sheet-bd">
-					<view v-if="voiceLoading" class="gf-state"><text class="gf-state-text">处理中…</text></view>
+					<view class="voice-tags">
+						<text class="gf-tag gf-tag-gold">{{ voiceModeLabel }}</text>
+						<text v-if="voiceResult.source" class="gf-tag gf-tag-gray">{{ voiceSourceLabel }}</text>
+					</view>
+					<view v-if="voiceMediaUrl" class="voice-media-path" @click="copyText(voiceMediaUrl)">
+						音频地址：{{ voiceMediaUrl }}（点击复制）
+					</view>
+					<view v-if="voiceResult.note" class="gf-notice">
+						<text class="gf-notice-main">{{ voiceResult.note }}</text>
+					</view>
+					<view v-if="voiceLoading" class="gf-state">
+						<text class="gf-state-text">{{ voiceMode === 'reply' ? '正在生成回答…（最长约 60 秒）' : '处理中…（最长约 60 秒）' }}</text>
+					</view>
 					<template v-else>
-						<text class="voice-result">{{ voiceResult.text || voiceResult.result || '无结果' }}</text>
-						<view class="voice-actions">
-							<view class="gf-btn-ghost voice-btn" @click="copyText(voiceResult.text || voiceResult.result)">复制</view>
-							<view class="gf-btn-ghost voice-btn" @click="fillVoiceReply">填入输入框</view>
-							<view class="gf-btn-primary voice-btn" @click="sendVoiceReply">发给访客</view>
-						</view>
+						<view v-if="voiceError" class="gf-state"><text class="gf-state-text">{{ voiceError }}</text></view>
+						<template v-else>
+							<view v-if="voiceResult.text" class="voice-block">
+								<text class="voice-block-title">识别到的文字</text>
+								<text class="voice-result">{{ voiceResult.text }}</text>
+							</view>
+							<view v-if="voiceMode !== 'asr' && voiceResult.result" class="voice-block">
+								<text class="voice-block-title">{{ voiceModeResultTitle }}</text>
+								<text class="voice-result primary">{{ voiceResult.result }}</text>
+							</view>
+							<view v-if="!voiceResult.result && !voiceResult.text" class="gf-state">
+								<text class="gf-state-text">{{ voiceModeEmptyText }}</text>
+							</view>
+						</template>
 					</template>
 				</scroll-view>
+				<view class="gf-sheet-ft voice-ft">
+					<view class="gf-btn gf-btn-ghost voice-btn" @click="copyText(voiceResult.result || voiceResult.text)">复制结果</view>
+					<view v-if="voiceMode === 'reply'" class="gf-btn gf-btn-ghost voice-btn" @click="fillVoiceReply">填入输入框</view>
+					<view v-if="voiceMode === 'reply'" class="gf-btn gf-btn-primary voice-btn" @click="sendVoiceReply">发给访客</view>
+					<view class="gf-btn gf-btn-ghost voice-btn" @click="rehandleVoice">重新处理</view>
+				</view>
 			</view>
 		</view>
 
@@ -335,7 +364,6 @@
 		getQuickReplyList, getCustomerProfile, analyzeCustomerProfile, analyzeVoice, mediaGetUrl,
 		saveKnowledge, setAutoReply, setCustomerRemark
 	} from '@/api/wxkf'
-	import { goBack } from '@/utils/nav'
 	import { authHeader } from '@/utils/request'
 	import { kfOrderStatusGfClass } from '@/utils/wxkf-order'
 
@@ -349,6 +377,9 @@
 				ALL_KEY,
 				externalUserId: '',
 				nickname: '访客',
+				// 全局搜索跳转：定位并高亮的目标消息 id（4 秒后自动取消）
+				highlightMsgId: 0,
+				manualSyncing: false,
 				avatar: '',
 				remark: '',
 				autoReply: true,
@@ -371,6 +402,7 @@
 				profileVisible: false, profileLoading: false, profile: {},
 				takeoverVisible: false, servicers: [], selectedServicer: '',
 				voiceVisible: false, voiceLoading: false, voiceResult: {}, voiceMsg: null,
+				voiceMode: 'asr', voiceError: '',
 				// 语音播放 / 视频播放
 				voicePlayingKey: '', voiceLoadingKey: '',
 				videoVisible: false, videoLoading: false, videoSrc: '',
@@ -394,6 +426,12 @@
 		onLoad(options) {
 			this.externalUserId = decodeURIComponent(options.external_userid || '')
 			this.nickname = decodeURIComponent(options.nickname || '访客')
+			// 全局搜索跳转：固定用「全部会话」视图，避免目标消息被某个账号的会话过滤掉
+			this.highlightMsgId = Number(decodeURIComponent(options.highlight_id || 0)) || 0
+			if (this.highlightMsgId) {
+				this.activeKey = ALL_KEY
+				this.contentKeyword = ''
+			}
 			this.loadMessages()
 			this.loadCustomer()
 			this.timer = setInterval(() => {
@@ -492,6 +530,41 @@
 			},
 			sendModalTitle() {
 				return { link: '发送图文链接', menu: '发送菜单消息', miniprogram: '发送小程序', location: '发送地理位置' }[this.sendModal] || ''
+			},
+			// ---- 语音处理三种动作（与后台 VOICE_MODE_META 一致） ----
+			voiceModeTitle() {
+				return {
+					asr: '语音转文字',
+					intent: '语音意愿分析',
+					reply: '生成回答（现有客服应答机制）'
+				}[this.voiceMode] || '语音处理'
+			},
+			voiceModeLabel() {
+				return { asr: '转文字', intent: '分析意愿', reply: '生成回答' }[this.voiceMode] || '转文字'
+			},
+			voiceModeResultTitle() {
+				return { intent: '意愿分析', reply: '建议回答' }[this.voiceMode] || '转写文字'
+			},
+			voiceModeEmptyText() {
+				return {
+					asr: '智能体没有返回文字，请检查工作流里的语音识别节点是否输出了文本',
+					intent: '智能体没有返回可读的意愿分析，请检查工作流的输出节点',
+					reply: '没有生成可用回答，请检查扣子配置或客户上下文'
+				}[this.voiceMode] || '无结果'
+			},
+			voiceSourceLabel() {
+				return {
+					kb: '内部知识库命中',
+					gate: '订单闸门拦截',
+					coze: '扣子答疑',
+					fallback: 'AI 答不出(兜底)'
+				}[this.voiceResult.source] || this.voiceResult.source || ''
+			},
+			voiceMediaUrl() {
+				return this.voiceResult.media_url || this.voiceResult.media_path || ''
+			},
+			voiceReplyText() {
+				return this.voiceResult.result || this.voiceResult.text || ''
 			}
 		},
 		methods: {
@@ -505,9 +578,14 @@
 					this.messages = (res && res.items) || []
 					this.recallEnabled = !!(res && res.recall_enabled)
 					if (!silent) {
-						// 标记已读
-						try { await readSession({ external_userid: this.externalUserId }) } catch (e) {}
-						this.$nextTick(() => this.scrollToBottom())
+						// 全局搜索跳转只定位高亮，不自动标记已读（与后台一致）
+						if (!this.highlightMsgId) {
+							try { await readSession({ external_userid: this.externalUserId }) } catch (e) {}
+						}
+						this.$nextTick(() => {
+							if (this.highlightMsgId) this.locateHighlighted()
+							else this.scrollToBottom()
+						})
 					}
 				} catch (e) {
 				} finally {
@@ -518,12 +596,22 @@
 				const len = this.displayMessages.length
 				if (len > 0) this.scrollAnchor = 'msg-' + (len - 1)
 			},
+			/** 全局搜索跳转：定位目标消息并高亮 4 秒 */
+			locateHighlighted() {
+				const idx = this.displayMessages.findIndex((m) => String(m.id) === String(this.highlightMsgId))
+				if (idx < 0) return
+				// scroll-into-view 设同一个值不会再次滚动，先清空再设
+				this.scrollAnchor = ''
+				this.$nextTick(() => { this.scrollAnchor = 'msg-' + idx })
+				setTimeout(() => { this.highlightMsgId = 0 }, 4000)
+			},
 			switchSession(key) {
 				this.activeKey = key
 				this.contentKeyword = ''
 				this.$nextTick(() => this.scrollToBottom())
 			},
 			shortTime(t) { return t ? String(t).slice(5, 16) : '' },
+			isHighlighted(m) { return !!this.highlightMsgId && String(m.id) === String(this.highlightMsgId) },
 			isText(m) { return !m.msg_type || m.msg_type === 'text' || m.msg_type === 'card' || m.msg_type === 'rich' },
 			escapeHtml(s) {
 				return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -647,7 +735,13 @@
 				uni.setClipboardData({ data: src, success: () => uni.showToast({ title: '文件地址已复制', icon: 'none' }) })
 			},
 			openLink(m) { const u = this.contentObj(m).url; if (u) uni.setClipboardData({ data: u, success: () => uni.showToast({ title: '链接已复制', icon: 'none' }) }) },
-			openMini(m) {},
+			// 小程序卡片：移动端不能直接打开，复制 appid / pagepath 供技术人员排查
+			openMini(m) {
+				const c = this.contentObj(m)
+				const text = [c.appid, c.pagepath].filter(Boolean).join(' / ')
+				if (!text) { uni.showToast({ title: '小程序卡片无可用字段', icon: 'none' }); return }
+				this.copyText(text)
+			},
 			openLocation(m) {
 				const c = this.contentObj(m)
 				if (c.latitude && c.longitude) uni.openLocation({ latitude: Number(c.latitude), longitude: Number(c.longitude), name: c.name, address: c.address })
@@ -699,7 +793,13 @@
 					count: 1,
 					success: (r) => {
 						const f = (r.tempFiles || r.files || [])[0]
-						if (f) this.enqueueTask({ name: f.name || '文件', path: f.path })
+						if (!f) return
+						// 后端上限：图片 2MB / 视频 10MB / 文件 20MB；内容 ≤5B 拦截
+						if (f.size != null && (f.size < 5 || f.size > 20 * 1024 * 1024)) {
+							uni.showToast({ title: '文件需大于 5B 且不超过 20MB', icon: 'none' })
+							return
+						}
+						this.enqueueTask({ name: f.name || '文件', path: f.path })
 					}
 				})
 			},
@@ -719,7 +819,7 @@
 					try {
 						const res = await sendSessionFile(task.path, {
 							open_kfid: this.sendTargetKfid, external_userid: this.externalUserId
-						})
+						}, task.name)
 						task.state = 'ok'
 						this.showSensitive(res && res.sensitive_alert)
 					} catch (e) {
@@ -759,8 +859,17 @@
 							appid: this.miniForm.appid, title: this.miniForm.title, pagepath: this.miniForm.pagepath
 						})
 					} else if (this.sendModal === 'location') {
-						if (!this.locationForm.latitude || !this.locationForm.longitude) { uni.showToast({ title: '经纬度必填', icon: 'none' }); return }
-						await sendSessionLocation(Object.assign({}, base, this.locationForm))
+						const latRaw = String(this.locationForm.latitude || '').trim()
+						const lngRaw = String(this.locationForm.longitude || '').trim()
+						const lat = Number(latRaw)
+						const lng = Number(lngRaw)
+						if (!latRaw || !lngRaw || isNaN(lat) || isNaN(lng)) {
+							uni.showToast({ title: '经纬度必须是数字', icon: 'none' }); return
+						}
+						if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+							uni.showToast({ title: '纬度 -90~90，经度 -180~180', icon: 'none' }); return
+						}
+						await sendSessionLocation(Object.assign({}, base, { name: this.locationForm.name, address: this.locationForm.address, latitude: lat, longitude: lng }))
 					}
 					this.sendModal = ''
 					await this.loadMessages(true)
@@ -940,27 +1049,68 @@
 				} catch (e) {}
 			},
 
-			// ---- 语音分析 ----
-			async analyzeVoiceMsg(m) {
+			// ---- 语音处理：asr 转文字 / intent 分析意愿 / reply 生成回答 ----
+			async analyzeVoiceMsg(m, mode = 'asr') {
 				const mid = m.media_id || this.contentObj(m).media_id
-				if (!mid) { uni.showToast({ title: '缺少 media_id', icon: 'none' }); return }
+				if (!mid) { uni.showToast({ title: '该语音没有 media_id，无法处理', icon: 'none' }); return }
 				this.voiceMsg = m
+				this.voiceMode = mode
+				this.voiceResult = {}
+				this.voiceError = ''
 				this.voiceVisible = true
+				if (this.voiceLoading) return
 				this.voiceLoading = true
 				try {
-					this.voiceResult = (await analyzeVoice({ media_id: mid, mode: 'asr', open_kfid: m.open_kfid, external_userid: this.externalUserId, msgid: m.msgid })) || {}
-					// 转文字顺带产出了 MP3 公网地址，缓存下来供点击播放（原始 AMR 部分端播不了）
+					const d = await analyzeVoice({
+						media_id: mid,
+						// 企微 media/get 有时只回 octet-stream，透传 msg_type 帮后端认出语音
+						msg_type: m.msg_type || 'voice',
+						mode,
+						// 生成回答要按该客户的订单状态和历史上下文，必须带 open_kfid
+						open_kfid: mode === 'reply' ? this.sendTargetKfid : '',
+						external_userid: this.externalUserId,
+						msgid: m.msgid || ''
+					})
+					this.voiceResult = d || {}
+					// 转文字顺带产出 MP3 公网地址，缓存供点击播放（原始 AMR 部分端播不了）
 					if (this.voiceResult.media_url) this.mediaCache[mid] = this.voiceResult.media_url
-				} catch (e) { this.voiceResult = {} } finally { this.voiceLoading = false }
+					if (!this.voiceResult.result && !this.voiceResult.text) this.voiceError = this.voiceModeEmptyText
+				} catch (e) {
+					this.voiceResult = {}
+					this.voiceError = (e && e.message) || '语音处理失败'
+					if (mode !== 'asr') this.voiceError += '（可先用「转文字」确认识别结果是否准确）'
+				} finally {
+					this.voiceLoading = false
+				}
+			},
+			rehandleVoice() {
+				if (this.voiceMsg && !this.voiceLoading) this.analyzeVoiceMsg(this.voiceMsg, this.voiceMode)
 			},
 			fillVoiceReply() {
-				this.inputText = this.voiceResult.text || this.voiceResult.result || ''
+				this.inputText = this.voiceReplyText
 				this.voiceVisible = false
 			},
 			sendVoiceReply() {
-				const txt = this.voiceResult.text || this.voiceResult.result
+				const txt = this.voiceReplyText
 				this.voiceVisible = false
 				if (txt) this.doSendText(txt)
+			},
+			/** 手动全量拉取：拉取后刷新当前会话消息与客户状态 */
+			async handleManualSync() {
+				if (this.manualSyncing) return
+				this.manualSyncing = true
+				try {
+					const d = await manualSync()
+					uni.showToast({
+						title: '拉取完成，本次新增 ' + (((d && d.fetched) ?? 0)) + ' 条消息',
+						icon: 'none'
+					})
+					await this.loadMessages(true)
+					await this.loadCustomer(true)
+				} catch (e) {
+				} finally {
+					this.manualSyncing = false
+				}
 			},
 			goBack() { uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/wxkf-workbench/index' }) }) }
 		}
@@ -1051,6 +1201,8 @@
 	}
 	.msg-bubble.mine { background: rgba(178, 58, 46, 0.08); border-color: rgba(178, 58, 46, 0.2); border-radius: 16rpx 4rpx 16rpx 16rpx; }
 	.msg-row.hit .msg-bubble { border-color: $gf-cinnabar; box-shadow: 0 0 0 2rpx rgba(178, 58, 46, 0.2); }
+	/* 全局搜索跳转命中的消息：强提示描边 */
+	.msg-row.highlight .msg-bubble { border-color: $gf-cinnabar; box-shadow: 0 0 0 4rpx rgba(178, 58, 46, 0.28); background: rgba(178, 58, 46, 0.1); }
 	.msg-text { font-size: 26rpx; line-height: 1.6; color: $gf-ink; word-break: break-all; }
 	/* 引用回复: 气泡内引用卡片 + 输入框引用条 */
 	.msg-quote {
@@ -1086,7 +1238,7 @@
 	.menu-head, .menu-tail { font-size: 23rpx; color: $gf-ink-2; }
 	.menu-item { display: block; padding: 10rpx 16rpx; margin-top: 6rpx; font-size: 23rpx; color: $gf-cinnabar; border: 1rpx solid $gf-line; border-radius: 8rpx; }
 	.voice-play { display: flex; align-items: center; gap: 10rpx; }
-	.voice-asr { margin-left: 8rpx; padding-left: 14rpx; border-left: 1rpx solid $gf-line; font-size: 20rpx; color: $gf-cinnabar; }
+	.voice-asr { margin-left: 10rpx; padding-left: 10rpx; border-left: 1rpx solid $gf-line; font-size: 20rpx; color: $gf-cinnabar; white-space: nowrap; }
 
 	/* 视频播放弹层 */
 	.video-mask {
@@ -1143,9 +1295,18 @@
 	.servicer-item { display: flex; align-items: center; justify-content: space-between; padding: 18rpx 16rpx; margin-bottom: 10rpx; border: 1rpx solid $gf-line-soft; border-radius: 8rpx; }
 	.servicer-item.on { border-color: $gf-cinnabar; background: rgba(178, 58, 46, 0.06); }
 	.servicer-name { font-size: 25rpx; color: $gf-ink; }
-	.voice-result { display: block; font-size: 26rpx; line-height: 1.7; color: $gf-ink; }
-	.voice-actions { display: flex; gap: 12rpx; margin-top: 24rpx; }
-	.voice-btn { flex: 1; }
+	.voice-tags { display: flex; gap: 12rpx; margin-bottom: 16rpx; }
+	.voice-media-path {
+		display: block; margin-bottom: 16rpx; padding: 14rpx 16rpx;
+		font-size: 20rpx; line-height: 1.6; color: $gf-indigo; word-break: break-all;
+		background: rgba(58, 74, 82, 0.05); border-radius: 8rpx;
+	}
+	.voice-block { margin-bottom: 20rpx; }
+	.voice-block-title { display: block; margin-bottom: 8rpx; font-size: 22rpx; font-weight: 600; color: $gf-ink-2; }
+	.voice-result { display: block; font-size: 26rpx; line-height: 1.7; color: $gf-ink; white-space: pre-wrap; word-break: break-all; }
+	.voice-result.primary { color: $gf-cinnabar; }
+	.voice-ft { flex-wrap: wrap; }
+	.voice-btn { flex: 1; min-width: 140rpx; padding: 0 12rpx; font-size: 21rpx; }
 	.menu-edit { display: flex; align-items: center; gap: 10rpx; }
 	.menu-del { font-size: 22rpx; color: $gf-cinnabar; }
 	.add-menu { margin-bottom: 20rpx; height: 64rpx; line-height: 64rpx; font-size: 22rpx; }

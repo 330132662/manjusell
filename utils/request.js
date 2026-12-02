@@ -150,7 +150,7 @@ export const postSilent = (url, data, header) => request({ url, method: 'POST', 
  * @param {String} fileKey 文件字段名，默认 file（发送小程序封面需传 thumb）
  * @returns {Promise<any>} 后端 data
  */
-export function upload(url, filePath, formData = {}, fileKey = 'file') {
+export function upload(url, filePath, formData = {}, fileKey = 'file', fileName = '') {
   // 熔断态：拦截后续上传请求
   if (unauthorized) return Promise.reject(makeAuthError())
   const header = {}
@@ -166,6 +166,8 @@ export function upload(url, filePath, formData = {}, fileKey = 'file') {
       url: BASE_URL + url,
       filePath,
       name: fileKey,
+      // 后端按 filename 扩展名判定 image/video/file；临时路径无扩展名时必须显式传原名
+      ...(fileName ? { fileName } : {}),
       formData,
       header,
       success: (res) => {

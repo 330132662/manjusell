@@ -41,6 +41,34 @@
 			}
 		},
 		{
+			"path": "pages/wxkf-account/index",
+			"style": {
+				"navigationBarTitleText": "客服账号管理",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/wxkf-message/index",
+			"style": {
+				"navigationBarTitleText": "访客消息",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/wxkf-coze-fallback/index",
+			"style": {
+				"navigationBarTitleText": "扣子答不出",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/wxkf-analysis/index",
+			"style": {
+				"navigationBarTitleText": "客服多维分析",
+				"navigationStyle": "custom"
+			}
+		},
+		{
 			"path": "pages/anchor-home/index",
 			"style": {
 				"navigationBarTitleText": "主播工作台",

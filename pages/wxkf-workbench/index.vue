@@ -31,6 +31,30 @@
 					</view>
 					<text class="more-item-go">›</text>
 				</view>
+				<view class="more-item" @click="goAccount">
+					<view class="more-item-ico ink">号</view>
+					<view class="more-item-main">
+						<text class="more-item-t">客服账号管理</text>
+						<text class="more-item-d">账号 · 接待人员 · 联系我链接</text>
+					</view>
+					<text class="more-item-go">›</text>
+				</view>
+				<view class="more-item" @click="goMessage">
+					<view class="more-item-ico ink">消</view>
+					<view class="more-item-main">
+						<text class="more-item-t">访客消息</text>
+						<text class="more-item-d">检索 · 整体分析 · AI 分析</text>
+					</view>
+					<text class="more-item-go">›</text>
+				</view>
+				<view class="more-item" @click="goCozeFallback">
+					<view class="more-item-ico red">兜</view>
+					<view class="more-item-main">
+						<text class="more-item-t">扣子答不出</text>
+						<text class="more-item-d">触发人工 · 安抚文案</text>
+					</view>
+					<text class="more-item-go">›</text>
+				</view>
 				<view class="more-divider"></view>
 				<view class="more-item" @click="goSwitchIdentity">
 					<view class="more-item-ico red">换</view>
@@ -70,6 +94,7 @@
 				<input class="search-input" v-model="nicknameKeyword" placeholder="搜索昵称 / ID" placeholder-class="ph" />
 			</view>
 			<view class="action-icons">
+				<view class="act-btn" @click="openGlobalSearch">搜</view>
 				<view class="act-btn" :class="{ on: notifyOn }" @click="toggleDesktopNotify">铃</view>
 				<view class="act-btn" @click="readAll">读</view>
 				<view class="act-btn" @click="reload">刷</view>
@@ -151,18 +176,52 @@
 				</scroll-view>
 			</view>
 		</view>
+
+		<!-- 全局对话搜索：跨全部客户，点结果进会话并高亮 -->
+		<view v-if="globalVisible" class="gf-mask" @click="closeGlobalSearch">
+			<view class="gf-sheet sheet-wide" @click.stop>
+				<view class="gf-sheet-hd"><text>全局对话搜索</text><text class="gf-sheet-x" @click="closeGlobalSearch">✕</text></view>
+				<view class="gf-sheet-bd">
+					<view class="global-search-row">
+						<input class="gf-input" v-model="globalKeyword" placeholder="跨全部客户搜索消息正文" placeholder-class="ph" @confirm="runGlobalSearch" />
+						<view class="gf-btn gf-btn-primary global-search-btn" @click="runGlobalSearch">搜索</view>
+					</view>
+					<view v-if="!globalSearched" class="gf-state small">
+						<text class="gf-state-text">输入关键词，搜索全部客户的对话内容。点击结果跳转至对应会话并高亮。</text>
+					</view>
+					<view v-else-if="globalSearching" class="gf-state small"><text class="gf-state-text">搜索中…</text></view>
+					<view v-else-if="!globalResults.length" class="gf-state small">
+						<text class="gf-state-text">未找到包含「{{ globalKeyword }}」的消息</text>
+					</view>
+					<view v-else class="global-list">
+						<view v-for="hit in globalResults" :key="hit.id" class="global-item" @click="jumpToMessage(hit)">
+							<view class="global-top">
+								<text class="global-name">{{ hit.nickname || shortId(hit.external_userid) }}</text>
+								<text v-if="hit.open_kfid_label" class="gf-tag gf-tag-gray">{{ hit.open_kfid_label }}</text>
+								<text class="global-time">{{ shortTime(hit.created_at) }}</text>
+							</view>
+							<text class="global-preview">{{ hit.preview || hit.content || '' }}</text>
+							<text class="global-go">跳转 ›</text>
+						</view>
+					</view>
+				</view>
+			</view>
+		</view>
 	</view>
 </template>
 
 <script>
 	import {
-		getSessionList, readAllSessions, setAutoReply, setOrderStatus, setCustomerRemark
+		getSessionList, readAllSessions, setAutoReply, setOrderStatus, setCustomerRemark, searchGlobal
 	} from '@/api/wxkf'
 	import {
 		backToEntry,
 		enterWorkspace,
 		SERVICE_PAGE,
-		SERVICE_DASHBOARD_PAGE
+		SERVICE_DASHBOARD_PAGE,
+		SERVICE_ACCOUNT_PAGE,
+		SERVICE_MESSAGE_PAGE,
+		SERVICE_COZE_FALLBACK_PAGE
 	} from '@/utils/auth'
 	import { kfOrderStatusLabel, kfOrderStatusGfClass, KF_ORDER_STATUS_OPTIONS } from '@/utils/wxkf-order'
 
@@ -188,6 +247,11 @@
 				orderOptions: KF_ORDER_STATUS_OPTIONS,
 				orderStatusVisible: false,
 				orderStatusCustomer: null,
+				globalVisible: false,
+				globalKeyword: '',
+				globalResults: [],
+				globalSearching: false,
+				globalSearched: false,
 				autoReplyPending: {},
 				orderStatusPending: {},
 				// 运营公告静态文案（后台 index.vue 原样迁移）
@@ -291,7 +355,6 @@
 			// 长按打开菜单（替代右键），取触摸坐标
 			openCustomerMenu(c) {
 				this.menuCustomer = c
-				const q = uni.createSelectorQuery && uni.createSelectorQuery()
 				// 长按事件在 uni 端无坐标参数，默认居中显示
 				this.menuX = (uni.getSystemInfoSync().windowWidth - 200) / 2
 				this.menuY = uni.getSystemInfoSync().windowHeight / 2
@@ -382,6 +445,56 @@
 			goDashboard() {
 				this.moreVisible = false
 				enterWorkspace(SERVICE_DASHBOARD_PAGE)
+			},
+			/** 客服其他页面：账号与接待人员 */
+			goAccount() {
+				this.moreVisible = false
+				enterWorkspace(SERVICE_ACCOUNT_PAGE)
+			},
+			/** 客服其他页面：访客消息检索与分析 */
+			goMessage() {
+				this.moreVisible = false
+				enterWorkspace(SERVICE_MESSAGE_PAGE)
+			},
+			/** 客服其他页面：扣子答不出触发人工 */
+			goCozeFallback() {
+				this.moreVisible = false
+				enterWorkspace(SERVICE_COZE_FALLBACK_PAGE)
+			},
+			// ---- 全局对话搜索（跨全部客户，点结果跳转具体消息） ----
+			openGlobalSearch() {
+				this.globalVisible = true
+				this.globalSearched = false
+				this.globalResults = []
+			},
+			closeGlobalSearch() { this.globalVisible = false },
+			shortId(id) {
+				const s = String(id || '')
+				return s.length > 18 ? s.slice(0, 10) + '…' + s.slice(-6) : s
+			},
+			async runGlobalSearch() {
+				const kw = (this.globalKeyword || '').trim()
+				if (!kw) { uni.showToast({ title: '请输入关键词', icon: 'none' }); return }
+				if (this.globalSearching) return
+				this.globalSearching = true
+				try {
+					const res = await searchGlobal({ keyword: kw })
+					this.globalResults = (res && res.items) || []
+				} catch (e) {
+					this.globalResults = []
+				} finally {
+					this.globalSearching = false
+					this.globalSearched = true
+				}
+			},
+			jumpToMessage(hit) {
+				this.globalVisible = false
+				// 目标消息属于哪个 open_kfid 由聊天页按「全部会话」加载，确保一定可见
+				uni.navigateTo({
+					url: '/pages/wxkf-chat/index?external_userid=' + encodeURIComponent(hit.external_userid || '') +
+						'&nickname=' + encodeURIComponent(hit.nickname || '访客') +
+						'&highlight_id=' + encodeURIComponent(hit.id || '')
+				})
 			},
 			/** 切换身份：回中转页重新选择 */
 			goSwitchIdentity() {
@@ -523,4 +636,18 @@
 	/* 订单状态选择 */
 	.os-item { padding: 18rpx 20rpx; margin-bottom: 8rpx; border: 1rpx solid $gf-line-soft; border-radius: 8rpx; }
 	.os-item.on { border-color: $gf-cinnabar; background: rgba(178, 58, 46, 0.05); }
+
+	/* 全局搜索 */
+	.sheet-wide { width: calc(100% - 40rpx); }
+	.global-search-row { display: flex; gap: 12rpx; margin-bottom: 16rpx; }
+	.global-search-btn { flex-shrink: 0; height: 72rpx; line-height: 72rpx; padding: 0 28rpx; }
+	.global-item {
+		padding: 18rpx 20rpx; margin-bottom: 12rpx;
+		background: rgba(58, 74, 82, 0.04); border: 1rpx solid $gf-line-soft; border-radius: 10rpx;
+	}
+	.global-top { display: flex; align-items: center; gap: 12rpx; }
+	.global-name { flex: 1; min-width: 0; font-size: 25rpx; font-weight: 600; color: $gf-ink; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.global-time { flex-shrink: 0; font-size: 19rpx; color: $gf-ink-3; }
+	.global-preview { display: block; margin-top: 10rpx; font-size: 22rpx; line-height: 1.6; color: $gf-ink-2; word-break: break-all; }
+	.global-go { display: block; margin-top: 8rpx; font-size: 20rpx; color: $gf-cinnabar; text-align: right; }
 </style>

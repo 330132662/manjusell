@@ -19,8 +19,11 @@
 					@click="switchDays(opt.value)"
 				>{{ opt.label }}</view>
 			</view>
-			<view class="refresh-btn" :class="{ disabled: loading }" @click="fetchData">
-				{{ loading ? '刷新中' : '刷新' }}
+			<view class="dash-entries">
+				<view class="analysis-entry" @click="goAnalysis">多维分析</view>
+				<view class="refresh-btn" :class="{ disabled: loading }" @click="fetchData">
+					{{ loading ? '刷新中' : '刷新' }}
+				</view>
 			</view>
 		</view>
 
@@ -146,7 +149,7 @@
 
 <script>
 	import { getDashboardStat } from '@/api/wxkf'
-	import { backToEntry } from '@/utils/auth'
+	import { backToEntry, enterWorkspace, SERVICE_ANALYSIS_PAGE } from '@/utils/auth'
 
 	export default {
 		data() {
@@ -282,6 +285,7 @@
 			visitorBarWidth(count) {
 				return Math.max(3, Math.round((count / this.maxVisitorMsg) * 100)) + '%'
 			},
+			goAnalysis() { enterWorkspace(SERVICE_ANALYSIS_PAGE) },
 			goBack() {
 				backToEntry()
 			}
@@ -314,6 +318,12 @@
 		background: rgba(255, 253, 247, 0.9);
 	}
 	.day-tab.on { color: #fdf6e6; background: $gf-cinnabar; border-color: $gf-gold; }
+	.dash-entries { flex-shrink: 0; display: flex; gap: 10rpx; }
+	.analysis-entry {
+		flex-shrink: 0; padding: 10rpx 18rpx;
+		font-size: 22rpx; color: $gf-indigo;
+		border: 1rpx solid $gf-indigo; border-radius: 8rpx;
+	}
 	.refresh-btn {
 		flex-shrink: 0;
 		padding: 10rpx 22rpx;
