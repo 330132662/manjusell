@@ -240,13 +240,13 @@ describe('auth · 双凭证与角色守卫（管理员 / 学员分离）', () =>
 		expect(auth.isLogged()).toBe(false)
 	})
 
-	it('学员停留在未登录页/功能切换页 → 直接送学员上传页', () => {
+	it('学员停留在公共页 → 不强制跳转（允许停留公共页）', () => {
 		store.clear()
 		auth.setLoginSession('student', 'student-token-3')
 		setPages(['pages/not-logged/index'])
 		uni.reLaunch.mockClear?.()
 		guardCurrentPage()
-		expect(urlsOf('reLaunch')).toEqual([auth.STUDENT_UPLOAD_PAGE])
+		expect(urlsOf('reLaunch')).toEqual([])
 	})
 
 	it('学员访问功能切换页被守卫拦截 → 跳学员上传页', () => {
@@ -270,6 +270,86 @@ describe('auth · 双凭证与角色守卫（管理员 / 学员分离）', () =>
 	it('身份未知但持有旧键 token（历史登录态）按管理员兼容', () => {
 		store.clear()
 		uni.setStorageSync('token', 'legacy-token')
+		expect(auth.isAdmin()).toBe(true)
+	})
+})
+
+describe('auth · 学员会话持久化 / 有效期 / 自动进入', () => {
+	it('登录写入会话快照：会话标识 + 身份 + uid + 有效期', () => {
+		store.clear()
+		const before = Date.now()
+		auth.setLoginSession('student', 'student-token-persist', { uid: 7, sessionId: 'openid-abc' })
+		const s = uni.getStorageSync('login_session')
+		expect(s.role).toBe('student')
+		expect(s.token).toBe('student-token-persist')
+		expect(s.sessionId).toBe('openid-abc')
+		expect(s.uid).toBe(7)
+		expect(s.expireAt).toBeGreaterThanOrEqual(before + auth.SESSION_TTL_MS)
+		expect(auth.getValidSession()).toBe(s)
+		expect(auth.isStudent()).toBe(true)
+	})
+
+	it('冷启动停留在公共页且会话有效 → 学员停留公共页不跳转，管理员进功能选择页', () => {
+		store.clear()
+		auth.setLoginSession('student', 'student-token-auto')
+		setPages(['pages/not-logged/index'])
+		guardCurrentPage()
+		expect(urlsOf('reLaunch')).toEqual([])
+
+		store.clear()
+		auth.setLoginSession('admin', 'admin-token-auto')
+		setPages(['pages/not-logged/index'])
+		guardCurrentPage()
+		expect(urlsOf('reLaunch').slice(-1)).toEqual([HOME_PAGE])
+	})
+
+	it('会话过期 → 清缓存并引导重新登录', () => {
+		store.clear()
+		auth.setLoginSession('student', 'student-token-expired')
+		const s = uni.getStorageSync('login_session')
+		s.expireAt = Date.now() - 1
+		uni.setStorageSync('login_session', s)
+		setPages(['pages/student-upload/index'])
+		guardCurrentPage()
+		expect(auth.getValidSession()).toBe(null)
+		expect(uni.getStorageSync('login_session')).toBeFalsy()
+		expect(uni.getStorageSync('student_token')).toBeFalsy()
+		expect(urlsOf('reLaunch')).toEqual([LOGIN_GATE_PAGE])
+	})
+
+	it('会话快照与凭证不一致（被篡改）→ 失效并清缓存', () => {
+		store.clear()
+		auth.setLoginSession('student', 'student-token-tamper')
+		uni.setStorageSync('student_token', 'other-token')
+		expect(auth.getValidSession()).toBe(null)
+		expect(uni.getStorageSync('login_session')).toBeFalsy()
+		expect(auth.isLogged()).toBe(false)
+	})
+
+	it('成功请求滑动续期本地会话', () => {
+		store.clear()
+		auth.setLoginSession('student', 'student-token-touch')
+		const old = uni.getStorageSync('login_session').expireAt
+		auth.touchLoginSession()
+		expect(uni.getStorageSync('login_session').expireAt).toBeGreaterThanOrEqual(old)
+	})
+
+	it('退出登录清会话快照与学员资料', () => {
+		store.clear()
+		auth.setLoginSession('student', 'student-token-logout')
+		uni.setStorageSync('student_profile', { nickname: '测试学员' })
+		auth.clearLoginSession()
+		expect(uni.getStorageSync('login_session')).toBeFalsy()
+		expect(uni.getStorageSync('student_profile')).toBeFalsy()
+		expect(auth.isLogged()).toBe(false)
+	})
+
+	it('历史单键 token（无会话快照）仍按管理员兼容', () => {
+		store.clear()
+		uni.setStorageSync('token', 'legacy-token-2')
+		const s = auth.getValidSession()
+		expect(s.role).toBe('admin')
+		expect(s.legacy).toBe(true)
 		expect(auth.isAdmin()).toBe(true)
 	})
 })

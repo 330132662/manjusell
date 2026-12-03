@@ -41,7 +41,7 @@
 					</view>
 				</view>
 
-				<!-- ===== 学员中心入口：微信登录授权（头像/昵称）后进入视频上传 ===== -->
+				<!-- ===== 学员中心入口：微信静默登录（后端拿到 unionid 即成功）进入视频上传 ===== -->
 				<view class="student-card" @click="onStudentCardTap">
 					<view class="login-card-hd">
 						<view class="gf-seal student-seal">学</view>
@@ -91,48 +91,28 @@
 					</view>
 
 				</view>
+
+				<!-- ===== 分享给好友（小程序 open-type=share 触发 onShareAppMessage） ===== -->
+				<!-- #ifdef MP-WEIXIN -->
+				<button class="share-btn" open-type="share">
+					<text class="share-btn-ico">➦</text>
+					<text>分享给好友</text>
+				</button>
+				<!-- #endif -->
 				<!-- 联系技术老师（企微「联系我」插件卡片）已迁移至 pages/contact-teacher/index -->
 			</view>
 		</scroll-view>
 
-		<!-- ===== 学员微信授权弹层（头像 + 昵称） ===== -->
-		<view v-if="authVisible" class="auth-mask" @click="closeAuth">
-			<view class="auth-sheet" @click.stop>
-				<view class="auth-handle"></view>
-				<text class="auth-title">学员微信授权</text>
-				<text class="auth-tip">用于识别你的作业视频，头像与昵称将同步给陪跑老师</text>
-
-				<view class="auth-body">
-					<!-- 头像：小程序 chooseAvatar 是当前唯一能拿到真实头像的方式 -->
-					<button class="auth-avatar-btn" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
-						<image v-if="authAvatar" class="auth-avatar" :src="authAvatar" mode="aspectFill"></image>
-						<view v-else class="auth-avatar-empty">
-							<text class="auth-avatar-plus">＋</text>
-							<text class="auth-avatar-hint">选择头像</text>
-						</view>
-					</button>
-
-					<view class="auth-field">
-						<text class="auth-label">微信昵称</text>
-						<input class="auth-input" type="nickname" v-model="authNickname" placeholder="点击获取微信昵称"
-							placeholder-class="auth-input-ph" />
-					</view>
-				</view>
-
-				<button class="gf-btn-main auth-submit" :loading="authLoading" :disabled="authLoading"
-					@click="submitStudentLogin">授权并进入</button>
-				<text class="auth-cancel" @click="closeAuth">暂不登录</text>
-			</view>
-		</view>
 	</view>
 </template>
 
 <script>
 	import {
 		goLoginPage,
-		isLogged,
 		HOME_PAGE,
 		ENTRY_PAGE,
+		STUDENT_UPLOAD_PAGE,
+		getValidSession,
 		setLoginSession
 	} from '@/utils/auth'
 	import {
@@ -143,15 +123,30 @@
 	import {
 		miniappLogin,
 		getWxLoginUrl,
-		wxLoginTicket,
-		saveStudentProfile,
-		wxUpload
+		wxLoginTicket
+		// 头像/昵称不再强制：uni.login 拿到 code 换 unionid 即算登录成功。
+		// saveStudentProfile / wxUpload 保留在 api 中供后续「完善资料」入口使用，此处不再调用。
 	} from '@/api'
 
-	// 学员登录后进入的视频上传页
-	const STUDENT_UPLOAD_PAGE = '/pages/student-upload/index'
-
 	export default {
+		// #ifdef MP-WEIXIN
+		// 分享给好友：声明回调后，右上角胶囊「… → 转发给好友」才可用
+		// 短链/带参路径仅正式版有效；体验版、开发版菜单项为灰态（微信限制）
+		onShareAppMessage() {
+			return {
+				title: '鼎耀工作台 · 学员中心',
+				path: '/pages/not-logged/index',
+				imageUrl: COS_VIDEO_POSTER && /^https?:\/\//i.test(COS_VIDEO_POSTER) ? COS_VIDEO_POSTER : ''
+			}
+		},
+		// 分享到朋友圈（需在小程序后台开启「朋友圈分享」能力）
+		onShareTimeline() {
+			return {
+				title: '鼎耀工作台 · 学员中心',
+				query: ''
+			}
+		},
+		// #endif
 		onLoad(options) {
 			// #ifdef H5
 			// 服务号网页授权回跳：URL 上带一次性 ticket，换登录态后直接进视频上传页
@@ -161,11 +156,11 @@
 				return
 			}
 			// #endif
-			// 已登录用户不应停留在未登录页（如冷启动落到首页），直接回工作台
-			if (isLogged()) {
-				uni.reLaunch({
-					url: HOME_PAGE
-				})
+			// 已登录管理员不应停留在公共页 -> 进功能选择页；
+			// 学员允许停留公共页（看公告/视频、分享、重新登录），不再强制弹回上传页
+			const session = getValidSession()
+			if (session && session.role === 'admin') {
+				uni.reLaunch({ url: HOME_PAGE })
 			}
 		},
 		data() {
@@ -174,11 +169,8 @@
 				videoUrl: COS_VIDEO_URL,
 				videoPoster: COS_VIDEO_POSTER,
 				videoTitle: COS_VIDEO_TITLE || '视频介绍',
-				// 学员授权弹层
-				authVisible: false,
-				authLoading: false,
-				authAvatar: '',
-				authNickname: '',
+				// 静默登录中的防重复点击标记（不再弹授权层）
+				studentLogging: false,
 				notices: [
 
 					{
@@ -207,36 +199,20 @@
 				})
 			},
 
-			/* ============ 学员中心：微信登录 + 头像昵称授权 ============ */
+			/* ============ 学员中心：微信静默登录（unionid 即登录凭据，头像昵称不强制） ============ */
 			onStudentCardTap() {
+				if (this.studentLogging) return
 				// #ifdef MP-WEIXIN
-				this.openAuth()
+				this.miniappStudentLogin()
 				// #endif
 				// #ifndef MP-WEIXIN
 				this.h5StudentLogin()
 				// #endif
 			},
-			openAuth() {
-				this.authVisible = true
-			},
-			closeAuth() {
-				if (this.authLoading) return
-				this.authVisible = false
-			},
-			// chooseAvatar 回调：拿到的是本地临时路径，登录时再上传
-			onChooseAvatar(e) {
-				const url = (e && e.detail && e.detail.avatarUrl) || ''
-				if (url) this.authAvatar = url
-			},
-			// 小程序：uni.login 换 token -> 上传头像 -> 落昵称头像 -> 进上传页
-			async submitStudentLogin() {
-				if (this.authLoading) return
-				const nickname = String(this.authNickname || '').trim()
-				if (!nickname) {
-					uni.showToast({ title: '请填写微信昵称', icon: 'none' })
-					return
-				}
-				this.authLoading = true
+			// 小程序：uni.login 换 code -> 后端 code2session 拿 openid/unionid -> 签发 token。
+			// 不弹授权层、不要求头像昵称：拿到 token（后端已拿到 unionid）即登录成功。
+			async miniappStudentLogin() {
+				this.studentLogging = true
 				try {
 					const loginRes = await uni.login({ provider: 'weixin' })
 					const code = (loginRes && loginRes.code) || ((loginRes || [])[0] || {}).code
@@ -246,9 +222,12 @@
 					// 后端按角色组识别为管理员（微信身份绑定 gf_admin 且有角色组）：
 					// 落管理员会话（admin_token + 兼容键），进功能切换页而非学员上传页
 					if (res.is_admin && res.admin_token) {
-						setLoginSession('admin', res.admin_token, { studentToken: res.token })
+						setLoginSession('admin', res.admin_token, {
+							studentToken: res.token,
+							uid: res.uid,
+							sessionId: res.openid || res.union_id
+						})
 						if (res.uid) uni.setStorageSync('uid', res.uid)
-						this.authVisible = false
 						uni.showToast({ title: '管理员登录成功', icon: 'success' })
 						setTimeout(() => {
 							uni.reLaunch({ url: ENTRY_PAGE })
@@ -256,27 +235,21 @@
 						return
 					}
 					// 普通学员：落学员会话（student_token + login_role=student）
-					setLoginSession('student', res.token)
+					// union_id 是客服端「外部视频」列表的关联键，务必落缓存
+					setLoginSession('student', res.token, {
+						uid: res.uid,
+						sessionId: res.openid || res.union_id
+					})
 					if (res.uid) uni.setStorageSync('uid', res.uid)
 					if (res.openid) uni.setStorageSync('openid', res.openid)
 					if (res.union_id) uni.setStorageSync('union_id', res.union_id)
-
-					// 头像：本地临时文件需先上传换成可访问 URL（后台附件列表同样可见）
-					let avatarUrl = this.authAvatar || ''
-					if (avatarUrl && !/^https?:\/\//i.test(avatarUrl)) {
-						try {
-							const extMatch = /\.(png|jpe?g|webp)$/i.exec(avatarUrl)
-							const ext = extMatch ? extMatch[0].toLowerCase() : '.png'
-							const up = await wxUpload(avatarUrl, 'image', 'avatar' + ext)
-							avatarUrl = (up && up.url) || ''
-						} catch (e) {
-							avatarUrl = ''
-						}
+					// 头像/昵称若后端有（如服务号 snsapi_userinfo），仅作展示缓存；没有则用上传页默认「微信学员」
+					if (res.nickname || res.avatar) {
+						uni.setStorageSync('student_profile', {
+							nickname: res.nickname || '',
+							avatar: res.avatar || ''
+						})
 					}
-					await saveStudentProfile({ nickname, avatar: avatarUrl })
-					uni.setStorageSync('student_profile', { nickname, avatar: avatarUrl })
-
-					this.authVisible = false
 					uni.showToast({ title: '登录成功', icon: 'success' })
 					setTimeout(() => {
 						uni.navigateTo({ url: STUDENT_UPLOAD_PAGE })
@@ -284,7 +257,7 @@
 				} catch (e) {
 					uni.showToast({ title: (e && e.message) || '登录失败，请重试', icon: 'none' })
 				} finally {
-					this.authLoading = false
+					this.studentLogging = false
 				}
 			},
 			// H5：服务号网页授权（scope=snsapi_userinfo 可直接拿到头像昵称），回跳本页带 ticket
@@ -326,14 +299,21 @@
 					if (!res || !res.token) throw new Error('登录票据无效')
 					// H5 服务号授权同样走角色组识别：管理员进功能切换页，学员进上传页
 					if (res.is_admin && res.admin_token) {
-						setLoginSession('admin', res.admin_token, { studentToken: res.token })
+						setLoginSession('admin', res.admin_token, {
+							studentToken: res.token,
+							uid: res.uid,
+							sessionId: res.openid || res.union_id
+						})
 						if (res.uid) uni.setStorageSync('uid', res.uid)
 						if (res.openid) uni.setStorageSync('openid', res.openid)
 						if (res.union_id) uni.setStorageSync('union_id', res.union_id)
 						uni.reLaunch({ url: ENTRY_PAGE })
 						return
 					}
-					setLoginSession('student', res.token)
+					setLoginSession('student', res.token, {
+						uid: res.uid,
+						sessionId: res.openid || res.union_id
+					})
 					if (res.uid) uni.setStorageSync('uid', res.uid)
 					if (res.openid) uni.setStorageSync('openid', res.openid)
 					if (res.union_id) uni.setStorageSync('union_id', res.union_id)
@@ -607,146 +587,28 @@
 		color: $gf-ink-3;
 	}
 
-	/* ===== 学员微信授权弹层 ===== */
-	.auth-mask {
-		position: fixed;
-		left: 0;
-		top: 0;
-		right: 0;
-		bottom: 0;
-		z-index: 99;
+	/* 分享给好友 */
+	.share-btn {
 		display: flex;
-		align-items: flex-end;
-		background: rgba(26, 24, 21, 0.45);
-	}
-
-	.auth-sheet {
-		width: 100%;
-		padding: 20rpx 36rpx calc(32rpx + env(safe-area-inset-bottom));
-		background: $gf-paper;
-		border-radius: 24rpx 24rpx 0 0;
-		border-top: 2rpx solid $gf-gold;
-		box-shadow: 0 -12rpx 32rpx rgba(26, 24, 21, 0.16);
-	}
-
-	.auth-handle {
-		width: 72rpx;
-		height: 8rpx;
-		margin: 0 auto 22rpx;
-		border-radius: 8rpx;
-		background: rgba(201, 162, 75, 0.5);
-	}
-
-	.auth-title {
-		display: block;
-		text-align: center;
-		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-		font-size: 36rpx;
-		font-weight: 700;
-		color: $gf-ink;
-		letter-spacing: 2rpx;
-	}
-
-	.auth-tip {
-		display: block;
-		margin: 12rpx 0 26rpx;
-		text-align: center;
-		font-size: 22rpx;
-		line-height: 1.6;
-		color: $gf-ink-3;
-	}
-
-	.auth-body {
-		display: flex;
-		align-items: center;
-		gap: 24rpx;
-		padding: 22rpx 20rpx;
-		background: $gf-card;
-		border: 1rpx solid $gf-line;
-		border-radius: 16rpx;
-	}
-
-	.auth-avatar-btn {
-		flex-shrink: 0;
-		width: 128rpx;
-		height: 128rpx;
-		padding: 0;
-		margin: 0;
-		line-height: 1;
-		border-radius: 50%;
-		overflow: hidden;
-		background: rgba(201, 162, 75, 0.1);
-		border: 2rpx solid $gf-gold;
-	}
-
-	.auth-avatar-btn::after {
-		border: none;
-	}
-
-	.auth-avatar {
-		width: 128rpx;
-		height: 128rpx;
-		display: block;
-	}
-
-	.auth-avatar-empty {
-		width: 100%;
-		height: 100%;
-		display: flex;
-		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-	}
-
-	.auth-avatar-plus {
-		font-size: 40rpx;
-		line-height: 1;
-		color: $gf-gold;
-	}
-
-	.auth-avatar-hint {
-		margin-top: 6rpx;
-		font-size: 18rpx;
-		color: $gf-ink-3;
-	}
-
-	.auth-field {
-		flex: 1;
-		min-width: 0;
-	}
-
-	.auth-label {
-		display: block;
-		font-size: 22rpx;
-		color: $gf-ink-3;
-	}
-
-	.auth-input {
-		margin-top: 10rpx;
-		height: 68rpx;
-		padding: 0 18rpx;
-		font-size: 28rpx;
-		color: $gf-ink;
-		background: rgba(255, 255, 255, 0.9);
-		border: 1rpx solid $gf-line-soft;
-		border-radius: 10rpx;
-	}
-
-	.auth-input-ph {
-		color: $gf-ink-3;
-		font-size: 26rpx;
-	}
-
-	.auth-submit {
+		gap: 12rpx;
 		width: 100%;
-		margin-top: 28rpx;
+		height: 84rpx;
+		margin-top: 4rpx;
+		font-size: 26rpx;
+		color: $gf-ink;
+		background: $gf-card;
+		border: 1rpx solid $gf-line;
+		border-radius: 14rpx;
+		line-height: 1;
+	}
+	.share-btn::after {
+		border: none;
+	}
+	.share-btn-ico {
+		font-size: 30rpx;
+		color: $gf-cinnabar;
 	}
 
-	.auth-cancel {
-		display: block;
-		margin-top: 18rpx;
-		text-align: center;
-		font-size: 22rpx;
-		color: $gf-ink-3;
-	}
 </style>

@@ -1,12 +1,13 @@
 <template>
 	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
 		<view class="gf-topbar">
 			<view class="gf-back" @click="handleBack">‹</view>
 			<view class="gf-topbar-mid">
 				<text class="gf-title">视频上传</text>
 				<text class="gf-subtitle">一次可选多个视频，上传后老师可在后台查看</text>
 			</view>
-			<view class="topbar-holder"></view>
+			<view class="gf-logout" @click="logout">退出</view>
 		</view>
 
 		<scroll-view scroll-y class="gf-scroll">
@@ -81,7 +82,7 @@
 </template>
 
 <script>
-	import { isLogged, LOGIN_GATE_PAGE } from '@/utils/auth'
+	import { getValidSession, clearLoginSession, LOGIN_GATE_PAGE, ENTRY_PAGE } from '@/utils/auth'
 	import { goBack } from '@/utils/nav'
 	import { wxUpload } from '@/api'
 
@@ -114,8 +115,15 @@
 			}
 		},
 		onLoad() {
-			if (!isLogged()) {
+			// 进入学员模块先读本地会话并校验：缺失/过期/失效 -> 引导登录；
+			// 管理员身份误入 -> 回功能选择页（学员/管理员权限口径一致）
+			const session = getValidSession()
+			if (!session) {
 				uni.reLaunch({ url: LOGIN_GATE_PAGE })
+				return
+			}
+			if (session.role !== 'student') {
+				uni.reLaunch({ url: ENTRY_PAGE })
 				return
 			}
 			const cached = uni.getStorageSync('student_profile')
@@ -123,9 +131,26 @@
 				this.profile = cached
 			}
 		},
+		onShow() {
+			// 从后台切回 / H5 刷新：会话已过期则重新登录
+			if (!getValidSession()) {
+				uni.reLaunch({ url: LOGIN_GATE_PAGE })
+			}
+		},
 		methods: {
 			handleBack() {
 				goBack(LOGIN_GATE_PAGE)
+			},
+			logout() {
+				uni.showModal({
+					title: '退出登录',
+					content: '退出后需重新微信授权登录',
+					success: (r) => {
+						if (!r.confirm) return
+						clearLoginSession()
+						uni.reLaunch({ url: LOGIN_GATE_PAGE })
+					}
+				})
 			},
 			fmtSize(size) {
 				const n = Number(size || 0)
@@ -259,6 +284,13 @@
 
 	.topbar-holder {
 		width: 64rpx;
+	}
+
+	.gf-logout {
+		width: 96rpx;
+		text-align: right;
+		font-size: 26rpx;
+		color: $gf-ink-3;
 	}
 
 	/* 学员信息条 */

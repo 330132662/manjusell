@@ -2,7 +2,8 @@
  * 全局登录态守卫（uni 端）
  *
  * 设计目标：全端「未登录一律跳转到未登录页」。
- * 登录态口径：与现有页面保持一致，以本地缓存 token（主播登录态）为准。
+ * 登录态口径：本地缓存的会话快照 login_session（含身份/凭证/有效期），
+ * 启动与每次进页先校验；旧版单键 token 兼容但按历史管理员口径处理。
  *
  * 实现思路：
  *  1) 全局包装 uni 的路由 API（navigateTo / redirectTo / reLaunch / switchTab），
@@ -47,12 +48,19 @@ const AUTH_FREE_PAGES = [LOGIN_GATE_PAGE, LOGIN_PAGE, '/pages/contact-teacher/in
  *   或微信登录时后端按角色组识别出管理员签发的 admin_token）
  * - student_token：学员(gf_member)凭证（/wxapp/miniappLogin 等微信登录）
  * - login_role：本次登录身份 'admin' | 'student'
+ * - login_session：完整会话快照 { role, token, sessionId, uid, savedAt, expireAt }，
+ *   启动/进页时先读它校验身份与有效期；后端 token 真过期仍以 401 为准。
  * 旧版单键 token 做兼容迁移：导入本模块时一次性搬进 admin_token，
  * 且请求封装仍会回退读 token，老逻辑不受影响。
  */
 const KEY_ADMIN_TOKEN = 'admin_token'
 const KEY_STUDENT_TOKEN = 'student_token'
 const KEY_ROLE = 'login_role'
+const KEY_SESSION = 'login_session'
+
+// 本地会话有效期（24h）：防止长期闲置后残留陈旧缓存；每次成功请求会滑动续期。
+// 后端 JWT 的实际有效期更短时，401 熔断会立即清掉本地会话并要求重新登录，两者不冲突。
+export const SESSION_TTL_MS = 24 * 60 * 60 * 1000
 
 // 旧版单键迁移（模块加载时执行一次）：历史上只有管理员登录，迁移进 admin_token
 ;(() => {
@@ -65,9 +73,19 @@ const KEY_ROLE = 'login_role'
 	} catch (e) {}
 })()
 
-/** 落登录会话：写身份键 + 双凭证 + 兼容旧键 token */
+/** 落登录会话：写会话快照（含会话标识/身份/有效期）+ 身份键 + 双凭证 + 兼容旧键 token */
 export function setLoginSession(role, token, extra = {}) {
 	try {
+		const now = Date.now()
+		const session = {
+			role,
+			token,
+			sessionId: String(extra.sessionId || String(token || '').slice(0, 24)),
+			uid: extra.uid || uni.getStorageSync('uid') || '',
+			savedAt: now,
+			expireAt: now + SESSION_TTL_MS
+		}
+		uni.setStorageSync(KEY_SESSION, session)
 		uni.setStorageSync(KEY_ROLE, role)
 		if (role === 'admin') {
 			uni.setStorageSync(KEY_ADMIN_TOKEN, token)
@@ -81,29 +99,77 @@ export function setLoginSession(role, token, extra = {}) {
 	} catch (e) {}
 }
 
-/** 清空登录会话（双凭证 + 身份 + 兼容旧键） */
+/** 清空登录会话（会话快照 + 双凭证 + 身份 + 兼容旧键 + 学员资料） */
 export function clearLoginSession() {
 	try {
+		uni.removeStorageSync(KEY_SESSION)
 		uni.removeStorageSync(KEY_ADMIN_TOKEN)
 		uni.removeStorageSync(KEY_STUDENT_TOKEN)
 		uni.removeStorageSync(KEY_ROLE)
 		uni.removeStorageSync('token')
+		uni.removeStorageSync('student_profile')
 	} catch (e) {}
 }
 
-/** 当前登录身份：'admin' | 'student' | '' */
-export function getLoginRole() {
-	return uni.getStorageSync(KEY_ROLE) || ''
+/**
+ * 读取并校验本地会话：身份合法 + 凭证在 + 未过期 + 与持久化凭证一致。
+ * 过期/篡改/缺失一律清掉本地缓存并返回 null（引导重新登录）。
+ * 历史登录态（无 login_session 快照）按单键 token 兼容，身份默认管理员。
+ */
+export function getValidSession() {
+	let s = null
+	try {
+		s = uni.getStorageSync(KEY_SESSION)
+	} catch (e) {}
+	if (!s || typeof s !== 'object' || !s.token || (s.role !== 'admin' && s.role !== 'student')) {
+		return legacySession()
+	}
+	const expireAt = Number(s.expireAt || 0)
+	if (!expireAt || Date.now() > expireAt) {
+		clearLoginSession()
+		return null
+	}
+	const flat = s.role === 'admin' ? uni.getStorageSync(KEY_ADMIN_TOKEN) : uni.getStorageSync(KEY_STUDENT_TOKEN)
+	// 有会话快照时只认对应的身份凭证；旧键 token 仅用于无快照的历史登录态兼容
+	if (s.token !== flat) {
+		clearLoginSession() // 会话快照与凭证不一致，视为失效
+		return null
+	}
+	return s
 }
 
-/** 是否管理员（角色口径：管理员登录会话 + 持有 admin_token） */
+/** 兼容历史单键 token 登录态（未写 login_session 快照时） */
+function legacySession() {
+	const role = uni.getStorageSync(KEY_ROLE) === 'student' ? 'student' : 'admin'
+	const token = role === 'admin'
+		? (uni.getStorageSync(KEY_ADMIN_TOKEN) || uni.getStorageSync('token'))
+		: (uni.getStorageSync(KEY_STUDENT_TOKEN) || uni.getStorageSync('token'))
+	if (!token) return null
+	return {
+		role, token, sessionId: '', uid: uni.getStorageSync('uid') || '',
+		savedAt: 0, expireAt: 0, legacy: true
+	}
+}
+
+/** 成功请求后滑动续期本地会话（无快照的历史登录态不动） */
+export function touchLoginSession() {
+	const s = getValidSession()
+	if (!s || s.legacy) return
+	s.expireAt = Date.now() + SESSION_TTL_MS
+	try {
+		uni.setStorageSync(KEY_SESSION, s)
+	} catch (e) {}
+}
+
+/** 当前登录身份：'admin' | 'student' | ''（先校验会话有效性） */
+export function getLoginRole() {
+	const s = getValidSession()
+	return s ? s.role : ''
+}
+
+/** 是否管理员（以有效会话的角色为准） */
 export function isAdmin() {
-	const role = getLoginRole()
-	if (role === 'admin') return !!(uni.getStorageSync(KEY_ADMIN_TOKEN) || uni.getStorageSync('token'))
-	if (role) return false // 显式标记为学员 -> 非管理员
-	// 身份未知（历史登录态未写 login_role）：只要持有 admin_token / 旧键 token 即视为管理员。
-	// 历史上单键 token 时代只有管理员登录，保持旧口径兼容。
-	return !!(uni.getStorageSync(KEY_ADMIN_TOKEN) || uni.getStorageSync('token'))
+	return getLoginRole() === 'admin'
 }
 
 /** 是否学员身份 */
@@ -111,9 +177,9 @@ export function isStudent() {
 	return getLoginRole() === 'student'
 }
 
-/** 是否已登录（任意身份） */
+/** 是否已登录（本地会话有效） */
 export function isLogged() {
-	return !!(uni.getStorageSync('token') || uni.getStorageSync(KEY_ADMIN_TOKEN) || uni.getStorageSync(KEY_STUDENT_TOKEN))
+	return !!getValidSession()
 }
 
 /** 管理员专属页面判定：功能切换页 + 主播/客服工作台全部页面（按前缀匹配） */
@@ -217,23 +283,31 @@ export function shouldBlock(url) {
 
 /**
  * 拦截兜底：检查「当前页面」是否处于未登录越权状态，是则跳未登录页；
- * 若已登录却停留在未登录落地页，则送回工作台。
+ * 管理员停留在公共落地页则送回工作台。
  * 供 App.vue onLaunch / onShow 调用。
+ *
+ * 学员策略：允许停留/返回公共页（看视频、分享、重新登录），
+ * 不再因「会话有效」被强制弹回视频上传页；仅禁止进入管理员专属页。
  */
 export function guardCurrentPage() {
 	const path = currentPath()
 	if (!path) return
+	const session = getValidSession()
 
-	// 已登录停留在落地页/功能切换页 -> 按身份分流：
-	// 管理员回功能切换页；学员直接进视频上传页（学员无权使用后台工作台）
-	if (isLogged() && (path === LOGIN_GATE_PAGE || path === ENTRY_PAGE)) {
-		if (path === ENTRY_PAGE && isAdmin()) return
-		uni.reLaunch({ url: isAdmin() ? HOME_PAGE : STUDENT_UPLOAD_PAGE })
+	// 公共落地页：管理员回功能切换页；学员放行（允许停留公共页，不强制进上传页）
+	if (session && path === LOGIN_GATE_PAGE) {
+		if (session.role === 'admin') uni.reLaunch({ url: HOME_PAGE })
 		return
 	}
 
-	// 未登录且处于需登录页面 -> 去未登录页
-	if (!isLogged() && !isAuthFree(path)) {
+	// 功能切换页（管理员专属）：学员送回上传页；管理员放行
+	if (session && path === ENTRY_PAGE) {
+		if (session.role === 'student') uni.reLaunch({ url: STUDENT_UPLOAD_PAGE })
+		return
+	}
+
+	// 会话缺失/过期/失效且处于需登录页面 -> 去未登录页（getValidSession 已清缓存）
+	if (!session && !isAuthFree(path)) {
 		uni.reLaunch({ url: LOGIN_GATE_PAGE })
 	}
 }
@@ -251,13 +325,14 @@ export function installAuthGuard() {
 
 			const guarded = function (options = {}) {
 				const url = typeof options === 'string' ? options : options && options.url
-				if (shouldBlock(url)) {
+				const session = getValidSession()
+				if (!session && !isAuthFree(url)) {
 					// 已在落地页则忽略，避免重复 reLaunch
 					if (currentPath() === LOGIN_GATE_PAGE) return
 					return original.call(uni, { url: LOGIN_GATE_PAGE })
 				}
 				// 已登录学员访问管理员专属页（功能切换页/主播/客服工作台）-> 送回学员上传页
-				if (isLogged() && isStudent() && isAdminOnlyPath(url)) {
+				if (session && session.role === 'student' && isAdminOnlyPath(url)) {
 					if (currentPath() === STUDENT_UPLOAD_PAGE) return
 					return original.call(uni, { url: STUDENT_UPLOAD_PAGE })
 				}
@@ -289,6 +364,9 @@ export default {
 	isAdmin,
 	isStudent,
 	getLoginRole,
+	getValidSession,
+	touchLoginSession,
+	SESSION_TTL_MS,
 	setLoginSession,
 	clearLoginSession,
 	isAdminOnlyPath,

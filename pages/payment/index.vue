@@ -1,5 +1,6 @@
 <template>
 	<view class="payment-container">
+		<watermark-overlay />
 		<!-- 返回链接 -->
 		<view class="back-link" @click="handleBack">
 			<uni-icons type="left" size="16" color="#rgba(26, 83, 92, 0.65)"></uni-icons>

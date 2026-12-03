@@ -1,5 +1,6 @@
 <template>
 	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
 		<!-- ===== 头图：问候 / 身份 / 消息 ===== -->
 		<view class="gf-hero">
 			<view class="gf-hero-hi">

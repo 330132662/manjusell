@@ -1,4 +1,10 @@
 {
+	"easycom": {
+		"autoscan": true,
+		"custom": {
+			"^watermark-overlay$": "@/components/watermark-overlay/index.vue"
+		}
+	},
 	"pages": [{
 			"path": "pages/not-logged/index",
 			"style": {

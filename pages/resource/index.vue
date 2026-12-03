@@ -1,5 +1,6 @@
 <template>
   <view class="resource-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
     <!-- 顶部导航栏 -->
     <view class="nav-bar">
       <view class="nav-content">

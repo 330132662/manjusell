@@ -1,5 +1,6 @@
 <template>
 	<view class="user-page">
+		<watermark-overlay />
 		<!--弃用 未登录：微信授权登录  -->
 
 	</view>
@@ -80,7 +81,7 @@
 				throw new Error('登录态数据异常，请重新登录')
 			}
 			uni.setStorageSync('token', res.token)
-			setLoginSession('student', res.token)
+			setLoginSession('student', res.token, { uid: res.uid, sessionId: res.openid || res.union_id })
 			if (res.uid) uni.setStorageSync('uid', res.uid)
 			uni.setStorageSync('openid', res.openid)
 			if (res.union_id) uni.setStorageSync('union_id', res.union_id)
@@ -188,7 +189,7 @@
 			if (!res) throw new Error('登录响应为空')
 			// 登录凭证 + 身份标识落缓存
 			if (res.token) {
-				setLoginSession('student', res.token)
+				setLoginSession('student', res.token, { uid: res.uid, sessionId: res.openid || res.union_id })
 				uni.setStorageSync('token', res.token)
 			}
 				if (res.uid) uni.setStorageSync('uid', res.uid)

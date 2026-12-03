@@ -1,5 +1,6 @@
 <template>
 	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
 		<!-- 聊天头 -->
 		<view class="chat-head">
 			<view class="gf-back" @click="goBack">‹</view>

@@ -1,5 +1,6 @@
 <template>
 	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
 		<view class="gf-topbar">
 			<view class="gf-topbar-mid">
 				<text class="gf-title">我的业绩</text>

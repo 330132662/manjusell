@@ -1,6 +1,6 @@
 // 通用请求封装
 import { BASE_URL, API_SECRET } from '@/utils/config'
-import { LOGIN_GATE_PAGE, clearLoginSession } from '@/utils/auth'
+import { LOGIN_GATE_PAGE, clearLoginSession, getValidSession, touchLoginSession } from '@/utils/auth'
 // 命名导出：api 层需要拼接完整 URL 时使用（如 wxkf 媒体地址）；default 导出中仍保留，向后兼容
 export { BASE_URL }
 import aesEncrypt from '@/utils/aes'
@@ -56,10 +56,14 @@ function triggerUnauthorized(msg) {
  * 两者都缺失时回退旧键 token，兼容历史登录态。
  */
 function pickToken(url) {
-  if (url && url.indexOf('/wxapp') === 0) {
-    return uni.getStorageSync('student_token') || uni.getStorageSync('token')
-  }
-  return uni.getStorageSync('admin_token') || uni.getStorageSync('token')
+  const s = getValidSession()
+  const wantStudent = !!(url && url.indexOf('/wxapp') === 0)
+  // 有有效会话时优先用会话里的凭证，且身份需与目标接口域匹配
+  if (s && (wantStudent ? s.role === 'student' : s.role === 'admin')) return s.token
+  // 回退：兼容历史登录态（无 login_session 快照）
+  return wantStudent
+    ? (uni.getStorageSync('student_token') || uni.getStorageSync('token'))
+    : (uni.getStorageSync('admin_token') || uni.getStorageSync('token'))
 }
 
 function is401(res, body) {
@@ -81,7 +85,8 @@ function makeAuthError() {
  */
 export function authHeader() {
   const header = {}
-  const token = uni.getStorageSync('admin_token') || uni.getStorageSync('token')
+  const s = getValidSession()
+  const token = s ? s.token : (uni.getStorageSync('admin_token') || uni.getStorageSync('token'))
   if (token) {
     const ts = Math.floor(Date.now() / 1000)
     header['Authorization'] = aesEncrypt(token + '#' + ts)
@@ -129,6 +134,8 @@ function request(options) {
         if (res.statusCode >= 200 && res.statusCode < 300 && body && body.code === 0) {
           // 登录成功 → 解除熔断，恢复正常请求
           if (isApiMatch(url, LOGIN_APIS)) resetUnauthorized()
+          // 有效期内成功请求 → 滑动续期本地会话
+          else if (!authFree) touchLoginSession()
           resolve(body.data)
         } else {
           const msg = (body && body.message) || ('请求失败 (' + res.statusCode + ')')

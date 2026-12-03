@@ -1,5 +1,6 @@
 <template>
 	<view class="page" :style="capsuleSafeStyle">
+		<watermark-overlay />
 		<!-- 顶栏 -->
 		<view class="topbar">
 			<view class="topbar-back" @click="goBack">‹</view>

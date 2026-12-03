@@ -91,6 +91,12 @@
             "urlCheck" : false
         },
         "usingComponents" : true,
+        "permission" : {
+            "scope.userLocation" : {
+                "desc" : "用于暗水印取证时记录位置信息"
+            }
+        },
+        "requiredPrivateInfos" : ["getLocation"],
         "secureNetwork" : {
             "enable" : false
         }
