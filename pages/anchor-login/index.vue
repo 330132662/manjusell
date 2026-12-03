@@ -95,7 +95,7 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { anchorLogin, getCaptcha } from '@/api'
 import { goBack as navBack } from '@/utils/nav'
-import { HOME_PAGE } from '@/utils/auth'
+import { HOME_PAGE, setLoginSession } from '@/utils/auth'
 import { resetUnauthorized } from '@/utils/request'
 
 const REMEMBER_KEY = 'anchor_remember'
@@ -190,8 +190,9 @@ async function handleLogin() {
       captcha: captchaText.value.trim(),
       codeid: captchaCodeid.value
     })
-    // 登录成功：保存 token，供签到页请求带 Bearer 头
-    uni.setStorageSync('token', token)
+    // 登录成功：账号密码登录 /admin/user/login 必为管理员身份，
+    // 落 admin_token + login_role=admin（兼容旧键 token 同步写入）
+    setLoginSession('admin', token)
     // 解除 401 熔断（mock 登录不走 request，需在此显式解除，避免登录后请求仍被拦截）
     resetUnauthorized()
 

@@ -131,7 +131,9 @@
 	import {
 		goLoginPage,
 		isLogged,
-		HOME_PAGE
+		HOME_PAGE,
+		ENTRY_PAGE,
+		setLoginSession
 	} from '@/utils/auth'
 	import {
 		COS_VIDEO_URL,
@@ -241,7 +243,20 @@
 					if (!code) throw new Error('获取微信登录凭证失败')
 					const res = await miniappLogin(code)
 					if (!res || !res.token) throw new Error('登录失败，请重试')
-					uni.setStorageSync('token', res.token)
+					// 后端按角色组识别为管理员（微信身份绑定 gf_admin 且有角色组）：
+					// 落管理员会话（admin_token + 兼容键），进功能切换页而非学员上传页
+					if (res.is_admin && res.admin_token) {
+						setLoginSession('admin', res.admin_token, { studentToken: res.token })
+						if (res.uid) uni.setStorageSync('uid', res.uid)
+						this.authVisible = false
+						uni.showToast({ title: '管理员登录成功', icon: 'success' })
+						setTimeout(() => {
+							uni.reLaunch({ url: ENTRY_PAGE })
+						}, 500)
+						return
+					}
+					// 普通学员：落学员会话（student_token + login_role=student）
+					setLoginSession('student', res.token)
 					if (res.uid) uni.setStorageSync('uid', res.uid)
 					if (res.openid) uni.setStorageSync('openid', res.openid)
 					if (res.union_id) uni.setStorageSync('union_id', res.union_id)
@@ -309,7 +324,16 @@
 				try {
 					const res = await wxLoginTicket(ticket)
 					if (!res || !res.token) throw new Error('登录票据无效')
-					uni.setStorageSync('token', res.token)
+					// H5 服务号授权同样走角色组识别：管理员进功能切换页，学员进上传页
+					if (res.is_admin && res.admin_token) {
+						setLoginSession('admin', res.admin_token, { studentToken: res.token })
+						if (res.uid) uni.setStorageSync('uid', res.uid)
+						if (res.openid) uni.setStorageSync('openid', res.openid)
+						if (res.union_id) uni.setStorageSync('union_id', res.union_id)
+						uni.reLaunch({ url: ENTRY_PAGE })
+						return
+					}
+					setLoginSession('student', res.token)
 					if (res.uid) uni.setStorageSync('uid', res.uid)
 					if (res.openid) uni.setStorageSync('openid', res.openid)
 					if (res.union_id) uni.setStorageSync('union_id', res.union_id)

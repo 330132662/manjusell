@@ -195,7 +195,8 @@
 	import {
 		switchWorkspace,
 		ANCHOR_PAGE,
-		SERVICE_PAGE
+		SERVICE_PAGE,
+		clearLoginSession
 	} from '@/utils/auth'
 	import GfTabbar from '@/components/gf-tabbar/gf-tabbar.vue'
 
@@ -306,7 +307,7 @@
 					success: (r) => {
 						if (!r.confirm) return
 						try {
-							uni.removeStorageSync('token')
+							clearLoginSession()
 							uni.removeStorageSync('mp_session_ctx')
 						} catch (e) {}
 						uni.reLaunch({

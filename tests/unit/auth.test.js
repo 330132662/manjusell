@@ -202,3 +202,74 @@ describe('auth · 全局路由守卫', () => {
 		expect(uni.switchTab.__authGuarded).toBe(true)
 	})
 })
+
+describe('auth · 双凭证与角色守卫（管理员 / 学员分离）', () => {
+	it('setLoginSession(admin) 落 admin_token + login_role，isAdmin 为真', () => {
+		store.clear()
+		auth.setLoginSession('admin', 'admin-token-1')
+		expect(uni.getStorageSync('admin_token')).toBe('admin-token-1')
+		expect(uni.getStorageSync('login_role')).toBe('admin')
+		expect(uni.getStorageSync('token')).toBe('admin-token-1')
+		expect(auth.isAdmin()).toBe(true)
+		expect(auth.isStudent()).toBe(false)
+		expect(auth.isLogged()).toBe(true)
+	})
+
+	it('setLoginSession(student) 落 student_token，isAdmin 为假', () => {
+		store.clear()
+		auth.setLoginSession('student', 'student-token-1')
+		expect(uni.getStorageSync('student_token')).toBe('student-token-1')
+		expect(auth.isStudent()).toBe(true)
+		expect(auth.isAdmin()).toBe(false)
+	})
+
+	it('学员会话请求凭证回退：request 封装按接口域选 token', () => {
+		// 学生态下旧键 token 为学员凭证；管理员态下 admin_token 优先（request.test.js 详测）
+		store.clear()
+		auth.setLoginSession('admin', 'admin-token-2', { studentToken: 'student-token-2' })
+		expect(uni.getStorageSync('admin_token')).toBe('admin-token-2')
+		expect(uni.getStorageSync('student_token')).toBe('student-token-2')
+	})
+
+	it('clearLoginSession 清空双凭证与身份', () => {
+		auth.clearLoginSession()
+		expect(uni.getStorageSync('admin_token')).toBeFalsy()
+		expect(uni.getStorageSync('student_token')).toBeFalsy()
+		expect(uni.getStorageSync('login_role')).toBeFalsy()
+		expect(uni.getStorageSync('token')).toBeFalsy()
+		expect(auth.isLogged()).toBe(false)
+	})
+
+	it('学员停留在未登录页/功能切换页 → 直接送学员上传页', () => {
+		store.clear()
+		auth.setLoginSession('student', 'student-token-3')
+		setPages(['pages/not-logged/index'])
+		uni.reLaunch.mockClear?.()
+		guardCurrentPage()
+		expect(urlsOf('reLaunch')).toEqual([auth.STUDENT_UPLOAD_PAGE])
+	})
+
+	it('学员访问功能切换页被守卫拦截 → 跳学员上传页', () => {
+		store.clear()
+		auth.setLoginSession('student', 'student-token-4')
+		setPages(['pages/anchor-home/index'])
+		installAuthGuard()
+		uni.navigateTo({ url: auth.ENTRY_PAGE })
+		expect(urlsOf('navigateTo')).toEqual([auth.STUDENT_UPLOAD_PAGE])
+	})
+
+	it('管理员访问功能切换页放行', () => {
+		store.clear()
+		auth.setLoginSession('admin', 'admin-token-5')
+		setPages(['pages/anchor-home/index'])
+		installAuthGuard()
+		uni.navigateTo({ url: auth.ENTRY_PAGE })
+		expect(urlsOf('navigateTo')).toEqual([auth.ENTRY_PAGE])
+	})
+
+	it('身份未知但持有旧键 token（历史登录态）按管理员兼容', () => {
+		store.clear()
+		uni.setStorageSync('token', 'legacy-token')
+		expect(auth.isAdmin()).toBe(true)
+	})
+})

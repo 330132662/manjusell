@@ -20,6 +20,10 @@
 		getMyProfile,
 		getOrderList
 	} from '@/api'
+	import {
+		setLoginSession,
+		clearLoginSession
+	} from '@/utils/auth'
 
 	const logging = ref(false)
 	const loadingOrders = ref(false)
@@ -76,6 +80,7 @@
 				throw new Error('登录态数据异常，请重新登录')
 			}
 			uni.setStorageSync('token', res.token)
+			setLoginSession('student', res.token)
 			if (res.uid) uni.setStorageSync('uid', res.uid)
 			uni.setStorageSync('openid', res.openid)
 			if (res.union_id) uni.setStorageSync('union_id', res.union_id)
@@ -182,7 +187,10 @@
 			const res = await miniappLogin(code)
 			if (!res) throw new Error('登录响应为空')
 			// 登录凭证 + 身份标识落缓存
-			if (res.token) uni.setStorageSync('token', res.token)
+			if (res.token) {
+				setLoginSession('student', res.token)
+				uni.setStorageSync('token', res.token)
+			}
 				if (res.uid) uni.setStorageSync('uid', res.uid)
 				if (res.openid) uni.setStorageSync('openid', res.openid)
 				if (res.union_id) uni.setStorageSync('union_id', res.union_id)
@@ -241,8 +249,8 @@
 	}
 
 	function handleLogout() {
+		clearLoginSession()
 		uni.removeStorageSync('userInfo')
-		uni.removeStorageSync('token')
 		uni.removeStorageSync('uid')
 		uni.removeStorageSync('openid')
 		uni.removeStorageSync('union_id')

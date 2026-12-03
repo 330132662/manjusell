@@ -16,10 +16,12 @@
 
 // 未登录落地页
 export const LOGIN_GATE_PAGE = '/pages/not-logged/index'
-// 登录成功后的首页：功能切换页（主播 / 客服）
+// 登录成功后的首页：功能切换页（主播 / 客服）—— 仅管理员可见
 export const ENTRY_PAGE = '/pages/entry/index'
 // 兼容旧引用：登录后首页统一指向功能切换页
 export const HOME_PAGE = ENTRY_PAGE
+// 学员视频上传页（学员登录成功后的落地页）
+export const STUDENT_UPLOAD_PAGE = '/pages/student-upload/index'
 // 主播工作台
 export const ANCHOR_PAGE = '/pages/anchor-home/index'
 // 客服工作台（客户会话列表）
@@ -40,9 +42,93 @@ export const LOGIN_PAGE = '/pages/anchor-login/index'
 // 无需登录即可访问的页面（算法按完整路径匹配）
 const AUTH_FREE_PAGES = [LOGIN_GATE_PAGE, LOGIN_PAGE, '/pages/contact-teacher/index', '/pages/anchor-mine/index']
 
-/** 是否已登录 */
+/* ===================== 双凭证存储（管理员 / 学员分离） =====================
+ * - admin_token：后台体系凭证（/admin/user/login 账号密码登录，
+ *   或微信登录时后端按角色组识别出管理员签发的 admin_token）
+ * - student_token：学员(gf_member)凭证（/wxapp/miniappLogin 等微信登录）
+ * - login_role：本次登录身份 'admin' | 'student'
+ * 旧版单键 token 做兼容迁移：导入本模块时一次性搬进 admin_token，
+ * 且请求封装仍会回退读 token，老逻辑不受影响。
+ */
+const KEY_ADMIN_TOKEN = 'admin_token'
+const KEY_STUDENT_TOKEN = 'student_token'
+const KEY_ROLE = 'login_role'
+
+// 旧版单键迁移（模块加载时执行一次）：历史上只有管理员登录，迁移进 admin_token
+;(() => {
+	try {
+		const legacy = uni.getStorageSync('token')
+		if (legacy && !uni.getStorageSync(KEY_ADMIN_TOKEN) && !uni.getStorageSync(KEY_STUDENT_TOKEN)) {
+			uni.setStorageSync(KEY_ADMIN_TOKEN, legacy)
+			uni.setStorageSync(KEY_ROLE, 'admin')
+		}
+	} catch (e) {}
+})()
+
+/** 落登录会话：写身份键 + 双凭证 + 兼容旧键 token */
+export function setLoginSession(role, token, extra = {}) {
+	try {
+		uni.setStorageSync(KEY_ROLE, role)
+		if (role === 'admin') {
+			uni.setStorageSync(KEY_ADMIN_TOKEN, token)
+			// 微信登录识别出的管理员可能同时持有学员身份，保留学员凭证
+			if (extra.studentToken) uni.setStorageSync(KEY_STUDENT_TOKEN, extra.studentToken)
+		} else {
+			uni.setStorageSync(KEY_STUDENT_TOKEN, token)
+		}
+		// 兼容仍直接读 token 的老页面
+		uni.setStorageSync('token', token)
+	} catch (e) {}
+}
+
+/** 清空登录会话（双凭证 + 身份 + 兼容旧键） */
+export function clearLoginSession() {
+	try {
+		uni.removeStorageSync(KEY_ADMIN_TOKEN)
+		uni.removeStorageSync(KEY_STUDENT_TOKEN)
+		uni.removeStorageSync(KEY_ROLE)
+		uni.removeStorageSync('token')
+	} catch (e) {}
+}
+
+/** 当前登录身份：'admin' | 'student' | '' */
+export function getLoginRole() {
+	return uni.getStorageSync(KEY_ROLE) || ''
+}
+
+/** 是否管理员（角色口径：管理员登录会话 + 持有 admin_token） */
+export function isAdmin() {
+	const role = getLoginRole()
+	if (role === 'admin') return !!(uni.getStorageSync(KEY_ADMIN_TOKEN) || uni.getStorageSync('token'))
+	if (role) return false // 显式标记为学员 -> 非管理员
+	// 身份未知（历史登录态未写 login_role）：只要持有 admin_token / 旧键 token 即视为管理员。
+	// 历史上单键 token 时代只有管理员登录，保持旧口径兼容。
+	return !!(uni.getStorageSync(KEY_ADMIN_TOKEN) || uni.getStorageSync('token'))
+}
+
+/** 是否学员身份 */
+export function isStudent() {
+	return getLoginRole() === 'student'
+}
+
+/** 是否已登录（任意身份） */
 export function isLogged() {
-	return !!uni.getStorageSync('token')
+	return !!(uni.getStorageSync('token') || uni.getStorageSync(KEY_ADMIN_TOKEN) || uni.getStorageSync(KEY_STUDENT_TOKEN))
+}
+
+/** 管理员专属页面判定：功能切换页 + 主播/客服工作台全部页面（按前缀匹配） */
+export function isAdminOnlyPath(path) {
+	const p = normalizePathSafe(path)
+	if (!p) return false
+	if (p === ENTRY_PAGE) return true
+	return p.indexOf('/pages/anchor-') === 0 || p.indexOf('/pages/wxkf-') === 0
+}
+
+function normalizePathSafe(url) {
+	if (!url || typeof url !== 'string') return ''
+	let path = url.split('?')[0].split('#')[0]
+	if (path.charAt(0) !== '/') path = '/' + path
+	return path
 }
 
 /** 统一的路径归一化：去掉 query/hash，补齐前导斜杠 */
@@ -138,9 +224,11 @@ export function guardCurrentPage() {
 	const path = currentPath()
 	if (!path) return
 
-	// 已登录停留在落地页 -> 回功能切换页（避免登录后看到未登录页）
-	if (isLogged() && path === LOGIN_GATE_PAGE) {
-		uni.reLaunch({ url: HOME_PAGE })
+	// 已登录停留在落地页/功能切换页 -> 按身份分流：
+	// 管理员回功能切换页；学员直接进视频上传页（学员无权使用后台工作台）
+	if (isLogged() && (path === LOGIN_GATE_PAGE || path === ENTRY_PAGE)) {
+		if (path === ENTRY_PAGE && isAdmin()) return
+		uni.reLaunch({ url: isAdmin() ? HOME_PAGE : STUDENT_UPLOAD_PAGE })
 		return
 	}
 
@@ -168,6 +256,11 @@ export function installAuthGuard() {
 					if (currentPath() === LOGIN_GATE_PAGE) return
 					return original.call(uni, { url: LOGIN_GATE_PAGE })
 				}
+				// 已登录学员访问管理员专属页（功能切换页/主播/客服工作台）-> 送回学员上传页
+				if (isLogged() && isStudent() && isAdminOnlyPath(url)) {
+					if (currentPath() === STUDENT_UPLOAD_PAGE) return
+					return original.call(uni, { url: STUDENT_UPLOAD_PAGE })
+				}
 				return original.call(uni, options)
 			}
 			guarded.__authGuarded = true
@@ -183,6 +276,7 @@ export default {
 	LOGIN_GATE_PAGE,
 	ENTRY_PAGE,
 	HOME_PAGE,
+	STUDENT_UPLOAD_PAGE,
 	ANCHOR_PAGE,
 	SERVICE_PAGE,
 	SERVICE_DASHBOARD_PAGE,
@@ -192,6 +286,12 @@ export default {
 	SERVICE_ANALYSIS_PAGE,
 	LOGIN_PAGE,
 	isLogged,
+	isAdmin,
+	isStudent,
+	getLoginRole,
+	setLoginSession,
+	clearLoginSession,
+	isAdminOnlyPath,
 	currentPath,
 	isAuthFree,
 	goLoginPage,

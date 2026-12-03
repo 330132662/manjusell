@@ -1,6 +1,6 @@
 // 通用请求封装
 import { BASE_URL, API_SECRET } from '@/utils/config'
-import { LOGIN_GATE_PAGE } from '@/utils/auth'
+import { LOGIN_GATE_PAGE, clearLoginSession } from '@/utils/auth'
 // 命名导出：api 层需要拼接完整 URL 时使用（如 wxkf 媒体地址）；default 导出中仍保留，向后兼容
 export { BASE_URL }
 import aesEncrypt from '@/utils/aes'
@@ -46,9 +46,20 @@ export function resetUnauthorized() {
 function triggerUnauthorized(msg) {
   if (unauthorized) return // 幂等：并发 401 只跳转 / 提示一次
   unauthorized = true
-  uni.removeStorageSync('token')
+  clearLoginSession() // 双凭证 + 身份一并清掉，下次重新登录
   uni.showToast({ title: msg || '登录已失效，请重新登录', icon: 'none' })
   uni.reLaunch({ url: LOGIN_GATE_PAGE })
+}
+
+/* ===================== 凭证选择（按接口域） =====================
+ * /wxapp/* 走学员凭证 student_token；其余(/admin、/common...)走管理员凭证 admin_token。
+ * 两者都缺失时回退旧键 token，兼容历史登录态。
+ */
+function pickToken(url) {
+  if (url && url.indexOf('/wxapp') === 0) {
+    return uni.getStorageSync('student_token') || uni.getStorageSync('token')
+  }
+  return uni.getStorageSync('admin_token') || uni.getStorageSync('token')
 }
 
 function is401(res, body) {
@@ -70,7 +81,7 @@ function makeAuthError() {
  */
 export function authHeader() {
   const header = {}
-  const token = uni.getStorageSync('token')
+  const token = uni.getStorageSync('admin_token') || uni.getStorageSync('token')
   if (token) {
     const ts = Math.floor(Date.now() / 1000)
     header['Authorization'] = aesEncrypt(token + '#' + ts)
@@ -88,7 +99,7 @@ function request(options) {
   const authFree = isApiMatch(url, AUTH_FREE_APIS)
   // 熔断态：拦截后续业务请求，不再发起网络请求（登录链路 / 静默鉴权页除外）
   if (unauthorized && !authFree && !silent401) return Promise.reject(makeAuthError())
-  const token = uni.getStorageSync('token')
+  const token = pickToken(url)
   if (token) {
     const ts = Math.floor(Date.now() / 1000)
     // 后端 app.yaml DynamicToken=admin 开启动态token：Authorization 必须为 AES-CBC(token#时间戳)，且不带 Bearer
@@ -156,7 +167,7 @@ export function upload(url, filePath, formData = {}, fileKey = 'file', fileName 
   // 熔断态：拦截后续上传请求
   if (unauthorized) return Promise.reject(makeAuthError())
   const header = {}
-  const token = uni.getStorageSync('token')
+  const token = pickToken(url)
   if (token) {
     const ts = Math.floor(Date.now() / 1000)
     header['Authorization'] = aesEncrypt(token + '#' + ts)
