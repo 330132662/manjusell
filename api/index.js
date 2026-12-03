@@ -402,3 +402,26 @@ export function getAnchorMine() {
   if (USE_LIVE_API_MOCK) return Promise.resolve(null)
   return getSilent('/admin/schedule/me/mine')
 }
+
+// ===================== 学员模块（微信登录 + 视频上传） =====================
+// 登录：uni.login 拿 code -> POST /wxapp/miniappLogin（已有接口）换 token/openid/union_id
+// 头像昵称：小程序已无法静默获取，由用户主动选择后调 /wxapp/saveProfile 落 gf_member
+// 上传：POST /wxapp/upload（会员 JWT，非后台 RBAC），产物写 gf_attachment，
+//       后台「附件管理 - 列表」可直接看到（与后台上传接口共用同一张表）
+
+/** 保存学员微信授权拿到的昵称/头像 */
+export function saveStudentProfile({ nickname = '', avatar = '' } = {}) {
+  return post('/wxapp/saveProfile', { nickname, avatar })
+}
+
+/**
+ * 学员端上传附件（头像/视频）
+ * @param {String} filePath 本地临时文件路径
+ * @param {String} filetype image | video | audio | file
+ * @param {String} fileName 带扩展名的文件名（临时路径无扩展名时后端靠它判类型）
+ * @param {Function} onProgress 进度回调 (0-100)
+ * @returns {Promise<{id,url,cover,title,type,filesize}>}
+ */
+export function wxUpload(filePath, filetype = 'video', fileName = '', onProgress) {
+  return upload('/wxapp/upload', filePath, { filetype }, 'file', fileName, onProgress)
+}

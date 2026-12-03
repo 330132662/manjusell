@@ -19,6 +19,14 @@
 			}
 		},
 		{
+			"path": "pages/student-upload/index",
+			"style": {
+				"navigationBarTitleText": "视频上传",
+				"navigationStyle": "custom",
+				"enablePullDownRefresh": false
+			}
+		},
+		{
 			"path": "pages/wxkf-workbench/index",
 			"style": {
 				"navigationBarTitleText": "客服工作台",

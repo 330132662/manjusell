@@ -148,9 +148,11 @@ export const postSilent = (url, data, header) => request({ url, method: 'POST', 
  * @param {String} filePath 本地临时文件路径
  * @param {Object} formData 附加表单字段
  * @param {String} fileKey 文件字段名，默认 file（发送小程序封面需传 thumb）
+ * @param {String} fileName 带扩展名的原始文件名（临时路径无扩展名时后端靠它判类型）
+ * @param {Function} onProgress 进度回调 (0-100)，不传则不上报
  * @returns {Promise<any>} 后端 data
  */
-export function upload(url, filePath, formData = {}, fileKey = 'file', fileName = '') {
+export function upload(url, filePath, formData = {}, fileKey = 'file', fileName = '', onProgress) {
   // 熔断态：拦截后续上传请求
   if (unauthorized) return Promise.reject(makeAuthError())
   const header = {}
@@ -162,7 +164,7 @@ export function upload(url, filePath, formData = {}, fileKey = 'file', fileName 
   }
 
   return new Promise((resolve, reject) => {
-    uni.uploadFile({
+    const task = uni.uploadFile({
       url: BASE_URL + url,
       filePath,
       name: fileKey,
@@ -195,6 +197,10 @@ export function upload(url, filePath, formData = {}, fileKey = 'file', fileName 
         reject(err)
       }
     })
+    // 进度上报：UploadTask 才支持，H5/小程序均有；部分端返回 undefined，忽略即可
+    if (typeof onProgress === 'function' && task && typeof task.onProgressUpdate === 'function') {
+      task.onProgressUpdate((e) => onProgress(e && e.progress))
+    }
   })
 }
 
