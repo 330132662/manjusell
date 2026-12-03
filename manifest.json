@@ -93,10 +93,10 @@
         "usingComponents" : true,
         "permission" : {
             "scope.userLocation" : {
-                "desc" : "用于暗水印取证时记录位置信息"
+                "desc" : "用于给学员调试网络环境时获取位置"
             }
         },
-        "requiredPrivateInfos" : ["getLocation"],
+        "requiredPrivateInfos" : [ "getLocation" ],
         "secureNetwork" : {
             "enable" : false
         }

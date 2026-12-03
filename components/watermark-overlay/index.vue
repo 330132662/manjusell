@@ -1,5 +1,5 @@
 <template>
-	<!-- 全屏平铺暗水印: 仅登录后显示。
+	<!-- 全屏平铺 : 仅登录后显示。
 	     - 用 view + text 平铺(小程序 canvas 无法跨端 fixed 覆盖, text 最稳)
 	     - pointer-events:none 不挡交互; 反色/提对比度后水印浮现 -->
 	<view v-if="visible" class="__watermark_overlay__" :style="{ zIndex: 99999 }">
@@ -36,7 +36,7 @@
 
 <script>
 	/**
-	 * 暗水印(uni 端): 与 dyvue 端 watermark-overlay 同原理
+	 * (uni 端): 与 dyvue 端 watermark-overlay 同原理
 	 *   黑色极微透明 + 白色极微透明各画一遍, 位置微偏 1px
 	 *   肉眼几乎不可见, 截图后反色/调高对比度立刻浮现
 	 *
@@ -50,7 +50,7 @@
 	import { get } from '@/utils/request'
 	import { isLogged, getValidSession } from '@/utils/auth'
 
-	// ===== 暗水印配置(与 Web 端保持一致) =====
+	// ===== 配置(与 Web 端保持一致) =====
 	const MARK_WIDTH = 300;       // 单块宽(px), 小屏略收窄
 	const MARK_HEIGHT = 170;      // 单块高(px)
 	const ANGLE = -22;
