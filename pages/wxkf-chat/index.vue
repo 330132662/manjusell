@@ -17,6 +17,7 @@
 			<view class="ch-acts">
 				<view class="ch-act" @click="openRemark">备</view>
 				<view class="ch-act" @click="openOrders">单</view>
+				<view class="ch-act" @click="openExtVideos">片</view>
 				<view class="ch-act" @click="openProfile">析</view>
 				<view class="ch-act" @click="handleManualSync">同</view>
 				<view class="ch-act" @click="openTakeover">接</view>
@@ -353,6 +354,52 @@
 				</view>
 			</view>
 		</view>
+
+		<!-- ===== 弹层：外部视频（学员小程序上传，按 union_id 关联） ===== -->
+		<view v-if="extVideosVisible" class="gf-mask" @click="extVideosVisible = false">
+			<view class="gf-sheet sheet-wide" @click.stop>
+				<view class="gf-sheet-hd"><text>外部视频</text><text class="gf-sheet-x" @click="extVideosVisible = false">✕</text></view>
+				<scroll-view scroll-y class="gf-sheet-bd">
+					<view v-if="extVideosLoading" class="gf-state"><text class="gf-state-text">加载中…</text></view>
+					<view v-else-if="!extVideos.length" class="gf-state"><text class="gf-state-text">该客户还没有上传视频</text></view>
+					<view v-else v-for="v in extVideos" :key="v.id" class="extv-item">
+						<view class="extv-main" @click="playExtVideo(v)">
+							<image v-if="v.cover_url" class="extv-cover" :src="v.cover_url" mode="aspectFill"></image>
+							<view v-else class="extv-cover extv-cover-ph"><text class="extv-cover-ico">▶</text></view>
+							<view class="extv-meta">
+								<text class="extv-title">{{ v.title || v.name || ('视频 ' + v.id) }}</text>
+								<text class="extv-sub">{{ fmtBytes(v.filesize) }} · {{ (v.createtime || '').slice(0, 16) }}</text>
+							</view>
+							<text class="extv-play">播放</text>
+						</view>
+						<view class="extv-acts">
+							<view class="extv-btn" :class="{ doing: analyzingId === v.id }" @click.stop="analyzeExtVideo(v)">
+								{{ analyzingId === v.id ? '分析中…' : 'AI分析' }}
+							</view>
+						</view>
+					</view>
+				</scroll-view>
+			</view>
+		</view>
+
+		<!-- ===== 弹层：外部视频 AI 分析结果 ===== -->
+		<view v-if="extAnalysisVisible" class="gf-mask" @click="extAnalysisVisible = false">
+			<view class="gf-sheet sheet-wide" @click.stop>
+				<view class="gf-sheet-hd"><text>视频 AI 分析</text><text class="gf-sheet-x" @click="extAnalysisVisible = false">✕</text></view>
+				<scroll-view scroll-y class="gf-sheet-bd">
+					<view v-if="extAnalysisLoading" class="gf-state">
+						<text class="gf-state-text">抽帧 + 视觉分析中…（约 20-60 秒，请勿关闭）</text>
+					</view>
+					<template v-else>
+						<view v-if="extAnalysisError" class="gf-state"><text class="gf-state-text">{{ extAnalysisError }}</text></view>
+						<view v-else class="extv-answer">{{ extAnalysis.answer || '暂无结果' }}</view>
+					</template>
+				</scroll-view>
+				<view class="gf-sheet-ft">
+					<view class="gf-btn gf-btn-ghost" @click="extAnalysisVisible = false">关闭</view>
+				</view>
+			</view>
+		</view>
 	</view>
 </template>
 
@@ -362,7 +409,8 @@
 		sendSessionMenu, sendSessionMiniprogram, sendSessionLocation, recallSessionMessage,
 		readSession, takeoverSession, getServicerList, getSessionOrders, manualSync,
 		getQuickReplyList, getCustomerProfile, analyzeCustomerProfile, analyzeVoice, mediaGetUrl,
-		saveKnowledge, setAutoReply, setCustomerRemark
+		saveKnowledge, setAutoReply, setCustomerRemark,
+		getCustomerVideos, getVideoAnalysis, analyzeVideo
 	} from '@/api/wxkf'
 	import { authHeader } from '@/utils/request'
 	import { kfOrderStatusGfClass } from '@/utils/wxkf-order'
@@ -420,7 +468,12 @@
 				// 引用回复(临时状态, 不落库)
 				replyingTo: null,
 				// 媒体本地缓存 media_id -> 本地临时路径
-				mediaCache: {}
+				mediaCache: {},
+				// 外部视频（学员小程序上传）+ AI 分析
+				extVideosVisible: false, extVideosLoading: false, extVideos: [],
+				analyzingId: 0,
+				extAnalysisVisible: false, extAnalysisLoading: false,
+				extAnalysisError: '', extAnalysis: {}
 			}
 		},
 		onLoad(options) {
@@ -1018,6 +1071,63 @@
 			orderStatusClass(code) { return kfOrderStatusGfClass(code) },
 			money(v) { return ((Number(v || 0) / 100).toFixed(2)) },
 
+			// ---- 外部视频（学员小程序上传，按 union_id 关联） ----
+			async openExtVideos() {
+				this.extVideosVisible = true
+				if (this.extVideos.length) return
+				await this.loadExtVideos()
+			},
+			async loadExtVideos() {
+				this.extVideosLoading = true
+				try {
+					const d = await getCustomerVideos({ external_userid: this.externalUserId })
+					this.extVideos = (d && d.items) || []
+				} catch (e) { this.extVideos = [] } finally { this.extVideosLoading = false }
+			},
+			// 点击列表项：直接用附件公网地址播放（复用底部视频弹层）
+			playExtVideo(v) {
+				if (!v.url) { uni.showToast({ title: '视频地址不可用', icon: 'none' }); return }
+				this.videoVisible = true
+				this.videoLoading = false
+				this.videoSrc = v.url
+			},
+			fmtBytes(n) {
+				const b = Number(n || 0)
+				if (!b) return '大小未知'
+				if (b < 1024 * 1024) return (b / 1024).toFixed(0) + ' KB'
+				return (b / 1024 / 1024).toFixed(1) + ' MB'
+			},
+			// AI 分析：先读缓存（/video/analysis），未命中再触发（/video/analyze，20-60 秒）
+			async analyzeExtVideo(v) {
+				if (this.analyzingId) return
+				this.analyzingId = v.id
+				this.extAnalysisVisible = true
+				this.extAnalysisLoading = true
+				this.extAnalysisError = ''
+				this.extAnalysis = {}
+				try {
+					const cached = await getVideoAnalysis({ msg_key: v.msg_key })
+					if (cached && cached.has_analysis && cached.answer) {
+						this.extAnalysis = cached
+						this.extAnalysisLoading = false
+						this.analyzingId = 0
+						return
+					}
+					const res = await analyzeVideo({
+						msg_key: v.msg_key,
+						video_url: v.url,
+						external_userid: this.externalUserId
+					})
+					this.extAnalysis = res || {}
+					if (!this.extAnalysis.answer) throw new Error('分析结果为空')
+				} catch (e) {
+					this.extAnalysisError = (e && e.message) || 'AI 分析失败，请稍后重试'
+				} finally {
+					this.extAnalysisLoading = false
+					this.analyzingId = 0
+				}
+			},
+
 			// ---- 画像 ----
 			async openProfile() {
 				this.profileVisible = true
@@ -1316,4 +1426,20 @@
 	.ctx-menu { position: absolute; left: 50%; top: 40%; width: 240rpx; background: $gf-card; border: 1rpx solid $gf-line; border-radius: 12rpx; overflow: hidden; box-shadow: 0 8rpx 30rpx rgba(26, 24, 21, 0.18); }
 	.ctx-item { padding: 22rpx 24rpx; font-size: 25rpx; color: $gf-ink; border-bottom: 1rpx solid $gf-line-soft; }
 	.ctx-item:last-child { border-bottom: none; }
+
+	/* ===== 外部视频列表 ===== */
+	.extv-item { padding: 18rpx 0; border-bottom: 1rpx solid $gf-line-soft; }
+	.extv-item:last-child { border-bottom: none; }
+	.extv-main { display: flex; align-items: center; gap: 16rpx; }
+	.extv-cover { width: 132rpx; height: 88rpx; border-radius: 10rpx; background: rgba(58, 74, 82, 0.08); flex-shrink: 0; border: 1rpx solid $gf-line-soft; }
+	.extv-cover-ph { display: flex; align-items: center; justify-content: center; }
+	.extv-cover-ico { font-size: 30rpx; color: $gf-cinnabar; padding-left: 4rpx; }
+	.extv-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
+	.extv-title { font-size: 26rpx; color: $gf-ink; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.extv-sub { font-size: 21rpx; color: $gf-ink-3; }
+	.extv-play { flex-shrink: 0; font-size: 22rpx; color: $gf-gold; padding: 6rpx 14rpx; border: 1rpx solid $gf-line; border-radius: 8rpx; }
+	.extv-acts { margin-top: 12rpx; display: flex; justify-content: flex-end; }
+	.extv-btn { font-size: 22rpx; color: $gf-paper; background: linear-gradient(90deg, $gf-indigo 0%, #2e3a41 100%); padding: 8rpx 24rpx; border-radius: 8rpx; }
+	.extv-btn.doing { opacity: 0.6; }
+	.extv-answer { font-size: 25rpx; line-height: 1.8; color: $gf-ink-2; white-space: pre-wrap; word-break: break-all; }
 </style>

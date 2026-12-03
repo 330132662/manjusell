@@ -60,6 +60,15 @@ export const manualSync = () => post(`${P}/session/manualSync`)
 // 客户订单 → { items, total, finished_count, unconfirmed_count, matched_by, last_sync_time, ... }
 export const getSessionOrders = (params) => get(`${P}/session/orders`, params)
 
+// 客户外部视频：学员小程序「视频上传页」上传的作业视频（落 gf_attachment，按 union_id 关联）
+// → { items:[{id, msg_key, title, name, url, cover_url, filesize, createtime, uploader}], union_id, matched_by }
+export const getCustomerVideos = (params) => get(`${P}/customer/videos`, params)
+
+// 视频 AI 分析（外部视频复用视频消息同一条链路，msg_key = student_video_<附件id>）
+// GET 只读已有结果（不触发 AI）；POST 先查缓存再抽帧+视觉分析并落库（20-60 秒）
+export const getVideoAnalysis = (params) => get(`${P}/video/analysis`, params)
+export const analyzeVideo = (params) => post(`${P}/video/analyze`, params)
+
 // ===================== 接待人员 =====================
 
 export const getServicerList = (params) => get(`${P}/servicer/list`, params)
