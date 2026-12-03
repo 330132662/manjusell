@@ -165,7 +165,8 @@
 				<view v-if="!quickReplies.length" class="gf-state small"><text class="gf-state-text">加载中…</text></view>
 				<view v-for="q in quickReplies" :key="q.id" class="quick-item" @click="sendQuick(q)">
 					<text class="quick-title">{{ q.title }}</text>
-					<text class="quick-content">{{ q.content }}</text>
+					<text class="quick-content">{{ q.content || '（仅图片）' }}</text>
+					<image v-if="q.image" class="quick-image" :src="q.image" mode="aspectFill" />
 				</view>
 			</scroll-view>
 			<!-- 引用回复条: 长按消息选「引用回复」后出现, 发送成功/取消后清空 -->
@@ -409,7 +410,7 @@
 		getSessionList, getSessionMessages, sendSessionMessage, sendSessionFile, sendSessionLink,
 		sendSessionMenu, sendSessionMiniprogram, sendSessionLocation, recallSessionMessage,
 		readSession, takeoverSession, getServicerList, getSessionOrders, manualSync,
-		getQuickReplyList, getCustomerProfile, analyzeCustomerProfile, analyzeVoice, mediaGetUrl,
+		getQuickReplyList, sendQuickReply, getCustomerProfile, analyzeCustomerProfile, analyzeVoice, mediaGetUrl,
 		saveKnowledge, setAutoReply, setCustomerRemark,
 		getCustomerVideos, getVideoAnalysis, analyzeVideo
 	} from '@/api/wxkf'
@@ -839,7 +840,32 @@
 					try { const r = await getQuickReplyList(); this.quickReplies = (r && r.list) || [] } catch (e) {}
 				}
 			},
-			sendQuick(q) { if (q && q.content) this.doSendText(q.content) },
+			// 快捷回复: 后端按「先文本后图片」发送, 文本可为空只发图片
+			async sendQuick(q) {
+				if (!q || this.sending) return
+				if (!this.sendTargetKfid || !this.externalUserId) {
+					uni.showToast({ title: '请先选择会话', icon: 'none' })
+					return
+				}
+				this.sending = true
+				this.quickVisible = false
+				try {
+					const res = await sendQuickReply({
+						id: q.id,
+						open_kfid: this.sendTargetKfid,
+						external_userid: this.externalUserId,
+						reply_to_id: (this.replyingTo && this.replyingTo.id) ? Number(this.replyingTo.id) : 0
+					})
+					this.replyingTo = null
+					this.showSensitive(res && res.sensitive_alert)
+				} catch (e) {
+					// 文本可能已发出(图片失败), 下面照样刷新, 避免客服重复发送
+				} finally {
+					await this.loadMessages(true)
+					this.scrollToBottom()
+					this.sending = false
+				}
+			},
 
 			// ---- 文件发送（串行队列） ----
 			chooseFile() {
@@ -1384,6 +1410,7 @@
 	.quick-item { padding: 14rpx; margin-bottom: 8rpx; background: $gf-card; border: 1rpx solid $gf-line-soft; border-radius: 8rpx; }
 	.quick-title { display: block; font-size: 23rpx; font-weight: 600; color: $gf-ink; }
 	.quick-content { display: block; margin-top: 6rpx; font-size: 21rpx; color: $gf-ink-3; }
+	.quick-image { display: block; margin-top: 10rpx; width: 120rpx; height: 120rpx; border-radius: 8rpx; }
 
 	/* 弹层 */
 	/* 底部弹框：两侧留白 + 居中，不撑满屏宽 */

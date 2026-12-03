@@ -211,8 +211,11 @@ export function upload(url, filePath, formData = {}, fileKey = 'file', fileName 
         }
       },
       fail: (err) => {
-        uni.showToast({ title: '上传失败，请稍后重试', icon: 'none' })
-        reject(err)
+        // 底层失败(超时/域名/证书等)的 errMsg 常是英文, 原样透出供页面展示/截图定位
+        const detail = (err && (err.errMsg || err.message)) || ''
+        const msg = detail ? `上传失败：${detail}` : '上传失败，请稍后重试'
+        uni.showToast({ title: msg, icon: 'none' })
+        reject(new Error(msg))
       }
     })
     // 进度上报：UploadTask 才支持，H5/小程序均有；部分端返回 undefined，忽略即可

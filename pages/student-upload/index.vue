@@ -257,15 +257,40 @@
 						item.url = (data && data.url) || ''
 					} catch (e) {
 						item.status = 'fail'
-						item.error = (e && e.message) || '上传失败'
+						// 兼容底层 errMsg(英文) 与业务 message(中文)
+						item.error = (e && (e.message || e.errMsg)) || '上传失败'
 					}
 					this.uploadIndex = i + 1
 				}
 				this.uploading = false
-				const failed = this.items.filter((i) => i.status === 'fail').length
-				uni.showToast({
-					title: failed ? `${failed} 个视频上传失败，可重试` : '全部上传成功',
-					icon: failed ? 'none' : 'success'
+				this.showUploadResult()
+			},
+			// 上传结果用弹框展示(方便截图), 失败时把每条的具体错误一起带上
+			showUploadResult() {
+				const failed = this.items.filter((i) => i.status === 'fail')
+				const ok = this.items.filter((i) => i.status === 'done').length
+				if (!failed.length) {
+					uni.showModal({
+						title: '上传结果',
+						content: `${ok} 个视频全部上传成功。`,
+						showCancel: false,
+						confirmText: '知道了'
+					})
+					return
+				}
+				const brief = (s, max) => {
+					const t = String(s || '').replace(/\s+/g, ' ').trim()
+					return t.length > max ? t.slice(0, max) + '…' : t
+				}
+				const lines = failed.map((i, n) => {
+					const name = brief(i.name || ('视频 ' + (n + 1)), 28)
+					return `${n + 1}. ${name}\n   ${brief(i.error || '上传失败', 160)}`
+				})
+				uni.showModal({
+					title: `上传结果：${ok} 成功 / ${failed.length} 失败`,
+					content: `失败详情(请截图反馈)：\n\n${lines.join('\n\n')}`,
+					showCancel: false,
+					confirmText: '知道了'
 				})
 			}
 		}

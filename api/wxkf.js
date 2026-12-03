@@ -78,6 +78,8 @@ export const getServicerList = (params) => get(`${P}/servicer/list`, params)
 export const getQuickReplyList = () => get(`${P}/quickReply/list`)
 export const saveQuickReply = (params) => post(`${P}/quickReply/save`, params)
 export const deleteQuickReply = (params) => post(`${P}/quickReply/delete`, params)
+// 聚合发送: 后端按「先文本后图片」顺序发给当前访客, 文本可为空只发图片
+export const sendQuickReply = (params) => post(`${P}/quickReply/send`, params)
 
 // ===================== 全局搜索 =====================
 
