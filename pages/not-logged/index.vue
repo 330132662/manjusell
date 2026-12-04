@@ -140,7 +140,7 @@
 			}
 		},
 		// 分享到朋友圈（需在小程序后台开启「朋友圈分享」能力）
-		 onShareTimeline() {
+		onShareTimeline() {
 			return {
 				title: '鼎耀工作台 · 学员中心',
 				query: ''
@@ -160,7 +160,9 @@
 			// 学员允许停留公共页（看公告/视频、分享、重新登录），不再强制弹回上传页
 			const session = getValidSession()
 			if (session && session.role === 'admin') {
-				uni.reLaunch({ url: HOME_PAGE })
+				uni.reLaunch({
+					url: HOME_PAGE
+				})
 			}
 		},
 		data() {
@@ -213,12 +215,29 @@
 			// 不弹授权层、不要求头像昵称：拿到 token（后端已拿到 unionid）即登录成功。
 			async miniappStudentLogin() {
 				this.studentLogging = true
+				uni.showLoading({
+					title: ""
+				})
 				try {
-					const loginRes = await uni.login({ provider: 'weixin' })
+					const loginRes = await uni.login({
+						provider: 'weixin'
+					})
 					const code = (loginRes && loginRes.code) || ((loginRes || [])[0] || {}).code
-					if (!code) throw new Error('获取微信登录凭证失败')
+
+					if (!code) {
+						uni.hideLoading()
+						throw new Error('获取微信登录凭证失败')
+					}
+
+					uni.showLoading({
+						title: ""
+					})
 					const res = await miniappLogin(code)
-					if (!res || !res.token) throw new Error('登录失败，请重试')
+
+					if (!res || !res.token) {
+						throw new Error('登录失败，请重试');
+						uni.hideLoading();
+					}
 					// 后端按角色组识别为管理员（微信身份绑定 gf_admin 且有角色组）：
 					// 落管理员会话（admin_token + 兼容键），进功能切换页而非学员上传页
 					if (res.is_admin && res.admin_token) {
@@ -228,9 +247,14 @@
 							sessionId: res.openid || res.union_id
 						})
 						if (res.uid) uni.setStorageSync('uid', res.uid)
-						uni.showToast({ title: '管理员登录成功', icon: 'success' })
+						uni.showToast({
+							title: '管理员登录成功',
+							icon: 'success'
+						})
 						setTimeout(() => {
-							uni.reLaunch({ url: ENTRY_PAGE })
+							uni.reLaunch({
+								url: ENTRY_PAGE
+							})
 						}, 500)
 						return
 					}
@@ -250,12 +274,20 @@
 							avatar: res.avatar || ''
 						})
 					}
-					uni.showToast({ title: '登录成功', icon: 'success' })
+					uni.showToast({
+						title: '登录成功',
+						icon: 'success'
+					})
 					setTimeout(() => {
-						uni.navigateTo({ url: STUDENT_UPLOAD_PAGE })
+						uni.navigateTo({
+							url: STUDENT_UPLOAD_PAGE
+						})
 					}, 500)
 				} catch (e) {
-					uni.showToast({ title: (e && e.message) || '登录失败，请重试', icon: 'none' })
+					uni.showToast({
+						title: (e && e.message) || '登录失败，请重试',
+						icon: 'none'
+					})
 				} finally {
 					this.studentLogging = false
 				}
@@ -265,14 +297,20 @@
 				// #ifdef H5
 				const ua = (navigator.userAgent || '').toLowerCase()
 				if (ua.indexOf('micromessenger') === -1) {
-					uni.showToast({ title: '请在微信中打开后登录', icon: 'none' })
+					uni.showToast({
+						title: '请在微信中打开后登录',
+						icon: 'none'
+					})
 					return
 				}
 				const back = window.location.href
 				window.location.href = getWxLoginUrl(back)
 				// #endif
 				// #ifndef H5
-				uni.showToast({ title: '当前环境暂不支持微信授权', icon: 'none' })
+				uni.showToast({
+					title: '当前环境暂不支持微信授权',
+					icon: 'none'
+				})
 				// #endif
 			},
 			readH5Ticket(options) {
@@ -307,7 +345,9 @@
 						if (res.uid) uni.setStorageSync('uid', res.uid)
 						if (res.openid) uni.setStorageSync('openid', res.openid)
 						if (res.union_id) uni.setStorageSync('union_id', res.union_id)
-						uni.reLaunch({ url: ENTRY_PAGE })
+						uni.reLaunch({
+							url: ENTRY_PAGE
+						})
 						return
 					}
 					setLoginSession('student', res.token, {
@@ -323,9 +363,14 @@
 							avatar: res.avatar || ''
 						})
 					}
-					uni.reLaunch({ url: STUDENT_UPLOAD_PAGE })
+					uni.reLaunch({
+						url: STUDENT_UPLOAD_PAGE
+					})
 				} catch (e) {
-					uni.showToast({ title: (e && e.message) || '授权登录失败，请重试', icon: 'none' })
+					uni.showToast({
+						title: (e && e.message) || '授权登录失败，请重试',
+						icon: 'none'
+					})
 				}
 			},
 		}
@@ -603,12 +648,13 @@
 		border-radius: 14rpx;
 		line-height: 1;
 	}
+
 	.share-btn::after {
 		border: none;
 	}
+
 	.share-btn-ico {
 		font-size: 30rpx;
 		color: $gf-cinnabar;
 	}
-
 </style>
