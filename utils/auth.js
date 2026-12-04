@@ -186,6 +186,8 @@ export function isLogged() {
 export function isAdminOnlyPath(path) {
 	const p = normalizePathSafe(path)
 	if (!p) return false
+	// 主播登录页不是管理员专属页：人人可进，账号密码登录入口不能被身份守卫改跳
+	if (p === LOGIN_PAGE) return false
 	if (p === ENTRY_PAGE) return true
 	return p.indexOf('/pages/anchor-') === 0 || p.indexOf('/pages/wxkf-') === 0
 }
@@ -294,6 +296,10 @@ export function guardCurrentPage() {
 	if (!path) return
 	const session = getValidSession()
 
+	// 主播账号登录页：无论微信 unionid 是否绑定管理员、本地是否已有有效会话，
+	// 一律停留在账号密码登录页，不做任何自动跳转（用户可随时重新登录/切换账号）
+	if (path === LOGIN_PAGE) return
+
 	// 公共落地页：管理员回功能切换页；学员放行（允许停留公共页，不强制进上传页）
 	if (session && path === LOGIN_GATE_PAGE) {
 		if (session.role === 'admin') uni.reLaunch({ url: HOME_PAGE })
@@ -325,6 +331,10 @@ export function installAuthGuard() {
 
 			const guarded = function (options = {}) {
 				const url = typeof options === 'string' ? options : options && options.url
+				// 目标就是主播登录页：无论当前会话/unionid 绑定状态，直接放行，不改写目标
+				if (normalizePath(url) === LOGIN_PAGE) {
+					return original.call(uni, options)
+				}
 				const session = getValidSession()
 				if (!session && !isAuthFree(url)) {
 					// 已在落地页则忽略，避免重复 reLaunch

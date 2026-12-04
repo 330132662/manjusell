@@ -140,7 +140,7 @@
 			}
 		},
 		// 分享到朋友圈（需在小程序后台开启「朋友圈分享」能力）
-		onShareTimeline() {
+		 onShareTimeline() {
 			return {
 				title: '鼎耀工作台 · 学员中心',
 				query: ''
