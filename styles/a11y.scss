@@ -4,6 +4,8 @@
  *
  * 结构：.a11y.a11y-lvN { --fs-body: ...; --hit-min: ...; ... }
  * 所有组件样式只写 var(--xxx)，禁止写死 rpx
+ *
+ * 档位切换 → page-shell class 变化 → CSS 变量整体切换 → 全局生效
  */
 
 @import 'a11y-vars';
@@ -28,11 +30,10 @@
 }
 
 // ========= 通用组件适配 =========
-// 这些选择器在国风体系里广泛使用，统一挂 var() 覆盖
 // 选择器权重高于原样式（.a11y .gf-btn 比 .gf-btn 多一个类），自然覆盖
 
 .a11y {
-	// 正文颜色覆盖
+	// --- 页面基础 ---
 	.gf-page {
 		color: var(--text-primary);
 		font-size: var(--fs-body);
@@ -83,22 +84,67 @@
 		line-height: calc(var(--icon-size) - 4rpx);
 		font-size: calc(var(--fs-caption) + 2rpx);
 	}
-	.gf-tabbar .gf-dot { min-width: calc(var(--fs-caption) + 10rpx); height: calc(var(--fs-caption) + 10rpx); font-size: calc(var(--fs-caption) - 2rpx); }
+	.gf-tabbar .gf-dot {
+		min-width: calc(var(--fs-caption) + 10rpx);
+		height: calc(var(--fs-caption) + 10rpx);
+		font-size: calc(var(--fs-caption) - 2rpx);
+	}
 
 	// --- 空状态 ---
 	.gf-state-text { font-size: var(--fs-body); }
 
-	// --- 弹窗 ---
+	// ========== 弹层/Sheet（16 个页面统一行为） ==========
 	.gf-sheet-hd { font-size: var(--fs-title); }
-	.gf-sheet-bd { padding: var(--gap-2); }
+	.gf-sheet-bd {
+		padding: var(--gap-2);
+		max-height: 60vh;
+		overflow-y: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+	.gf-sheet-bd > scroll-view {
+		height: auto;
+		max-height: 60vh;
+	}
+	// 弹层内列表项（通用热区下限）
+	.gf-sheet-bd .gf-li,
+	.gf-sheet-bd .gf-row,
+	.gf-sheet-bd .ctx-item,
+	.gf-sheet-bd .sheet-item {
+		min-height: var(--hit-min);
+	}
+	.gf-sheet-bd .gf-li-d,
+	.gf-sheet-bd .gf-row-k,
+	.gf-sheet-bd .sheet-sub {
+		color: var(--text-secondary);
+	}
 
-	// --- 按钮（uni-app 原生 <button>） ---
+	// ========== 下拉型菜单弹层（more-menu-hd 外，scroll-view 负责滚动） ==========
+	.more-menu { /* 外壳不再限高，内部 scroll-view 接管 */ }
+	.more-menu .more-item {
+		min-height: var(--hit-min);
+		padding: calc(var(--gap-1) * 1.66) var(--gap-2);
+	}
+	.more-menu .more-item-ico {
+		width: calc(var(--icon-size) + 12rpx);
+		height: calc(var(--icon-size) + 12rpx);
+		line-height: calc(var(--icon-size) + 8rpx);
+	}
+	.more-menu .more-divider { margin: var(--gap-1) var(--gap-2); }
+	.more-menu-list { -webkit-overflow-scrolling: touch; }
+
+	// ========== 长按气泡菜单（ctx-menu，也需要 scroll-view 才能滚） ==========
+	.ctx-menu .ctx-item {
+		min-height: var(--hit-min);
+		padding: var(--gap-1) var(--gap-2);
+	}
+
+	// ========== 原生按钮 ==========
 	button.gf-btn-main, button.login-btn, button.student-btn, button.share-btn {
 		font-size: var(--fs-body);
 		min-height: var(--hit-min);
 	}
 
-	// --- 图标热区兜底 ---
+	// ========== 图标热区兜底 ==========
 	.act-btn, .more-item-ico, .gf-seal {
 		min-width: var(--icon-size);
 		min-height: var(--icon-size);

@@ -1,4 +1,4 @@
-<template>
+﻿<template>
 	<page-shell>
 	<view class="page gf-page" :style="capsuleSafeStyle">
 		<view class="gf-topbar">
@@ -715,34 +715,34 @@
 	}
 
 	/* ============================================================
-	 * 字体缩放：与客服工作台共用 --gf-font-scale CSS 变量
-	 * 根容器通过 :style 注入 --gf-font-scale，key: gfFontScale
+	 * 适老化 CSS 变量覆盖
+	 * 根容器 page-shell 挂 .a11y.a11y-lvN → a11y.scss 注入档位变量
 	 * ============================================================ */
 	.page.gf-page {
-		.gf-title { font-size: calc(40rpx * var(--gf-font-scale, 1)); }
-		.gf-tag { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
-		.gf-state-text { font-size: calc(25rpx * var(--gf-font-scale, 1)); }
+		.gf-title { font-size: var(--fs-title); }
+		.gf-tag { font-size: var(--fs-caption); }
+		.gf-state-text { font-size: calc(var(--fs-body) - 2rpx); }
 
 		/* 登录卡片 */
-		.login-card-title { font-size: calc(34rpx * var(--gf-font-scale, 1)); }
-		.login-card-sub { font-size: calc(22rpx * var(--gf-font-scale, 1)); }
-		.login-card-desc { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
+		.login-card-title { font-size: calc(var(--fs-title) - 6rpx); }
+		.login-card-sub { font-size: calc(var(--fs-caption) + 2rpx); }
+		.login-card-desc { font-size: var(--fs-subtitle); }
 
 		/* 公告 */
-		.board-lead-text { font-size: calc(23rpx * var(--gf-font-scale, 1)); }
-		.notice-tag { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
-		.notice-title { font-size: calc(27rpx * var(--gf-font-scale, 1)); }
-		.notice-arrow { font-size: calc(21rpx * var(--gf-font-scale, 1)); }
-		.notice-date { font-size: calc(21rpx * var(--gf-font-scale, 1)); }
-		.notice-content { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
+		.board-lead-text { font-size: calc(var(--fs-subtitle) - 1rpx); }
+		.notice-tag { font-size: var(--fs-caption); }
+		.notice-title { font-size: var(--fs-body); }
+		.notice-arrow { font-size: calc(var(--fs-caption) + 1rpx); }
+		.notice-date { font-size: calc(var(--fs-caption) + 1rpx); }
+		.notice-content { font-size: var(--fs-subtitle); }
 
 		/* 视频占位 */
-		.video-placeholder-text { font-size: calc(26rpx * var(--gf-font-scale, 1)); }
-		.video-placeholder-sub { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+		.video-placeholder-text { font-size: calc(var(--fs-subtitle) + 2rpx); }
+		.video-placeholder-sub { font-size: var(--fs-caption); }
 
 		/* 分享按钮 */
-		.share-btn { font-size: calc(26rpx * var(--gf-font-scale, 1)); }
-		.share-btn-ico { font-size: calc(30rpx * var(--gf-font-scale, 1)); }
+		.share-btn { font-size: calc(var(--fs-subtitle) + 2rpx); }
+		.share-btn-ico { font-size: calc(var(--fs-title) - 10rpx); }
 	}
 
 	/* ---------- 字体设置入口卡片 ---------- */

@@ -17,71 +17,73 @@
 		<view v-if="moreVisible" class="more-mask" @click="moreVisible = false">
 			<view class="more-menu" @click.stop>
 				<view class="more-menu-hd">快速切换</view>
-				<view class="more-item" @click="goServicePage">
-					<text class="more-item-ico ink">话</text>
-					<view class="more-item-main">
-						<text class="more-item-t">客户会话列表</text>
-						<text class="more-item-d">当前 · 会话与消息处理</text>
+				<scroll-view scroll-y class="more-menu-list" :style="{ maxHeight: '70vh' }">
+					<view class="more-item" @click="goServicePage">
+						<text class="more-item-ico ink">话</text>
+						<view class="more-item-main">
+							<text class="more-item-t">客户会话列表</text>
+							<text class="more-item-d">当前 · 会话与消息处理</text>
+						</view>
+						<text v-if="isCurrentService" class="gf-tag gf-tag-red">当前</text>
 					</view>
-					<text v-if="isCurrentService" class="gf-tag gf-tag-red">当前</text>
-				</view>
-				<view class="more-item" @click="goDashboard">
-					<view class="more-item-ico gold">数</view>
-					<view class="more-item-main">
-						<text class="more-item-t">客服数据看板</text>
-						<text class="more-item-d">统计 · 趋势 · 排行</text>
+					<view class="more-item" @click="goDashboard">
+						<view class="more-item-ico gold">数</view>
+						<view class="more-item-main">
+							<text class="more-item-t">客服数据看板</text>
+							<text class="more-item-d">统计 · 趋势 · 排行</text>
+						</view>
+						<text class="more-item-go">›</text>
 					</view>
-					<text class="more-item-go">›</text>
-				</view>
-				<view class="more-item" @click="goAccount">
-					<view class="more-item-ico ink">号</view>
-					<view class="more-item-main">
-						<text class="more-item-t">客服账号管理</text>
-						<text class="more-item-d">账号 · 接待人员 · 联系我链接</text>
+					<view class="more-item" @click="goAccount">
+						<view class="more-item-ico ink">号</view>
+						<view class="more-item-main">
+							<text class="more-item-t">客服账号管理</text>
+							<text class="more-item-d">账号 · 接待人员 · 联系我链接</text>
+						</view>
+						<text class="more-item-go">›</text>
 					</view>
-					<text class="more-item-go">›</text>
-				</view>
-				<view class="more-item" @click="goMessage">
-					<view class="more-item-ico ink">消</view>
-					<view class="more-item-main">
-						<text class="more-item-t">访客消息</text>
-						<text class="more-item-d">检索 · 整体分析 · AI 分析</text>
+					<view class="more-item" @click="goMessage">
+						<view class="more-item-ico ink">消</view>
+						<view class="more-item-main">
+							<text class="more-item-t">访客消息</text>
+							<text class="more-item-d">检索 · 整体分析 · AI 分析</text>
+						</view>
+						<text class="more-item-go">›</text>
 					</view>
-					<text class="more-item-go">›</text>
-				</view>
-				<view class="more-item" @click="goCozeFallback">
-					<view class="more-item-ico red">兜</view>
-					<view class="more-item-main">
-						<text class="more-item-t">扣子答不出</text>
-						<text class="more-item-d">触发人工 · 安抚文案</text>
+					<view class="more-item" @click="goCozeFallback">
+						<view class="more-item-ico red">兜</view>
+						<view class="more-item-main">
+							<text class="more-item-t">扣子答不出</text>
+							<text class="more-item-d">触发人工 · 安抚文案</text>
+						</view>
+						<text class="more-item-go">›</text>
 					</view>
-					<text class="more-item-go">›</text>
-				</view>
-				<view class="more-divider"></view>
-				<view class="more-item" @click="openFontScale">
-					<view class="more-item-ico gold">字</view>
-					<view class="more-item-main">
-						<text class="more-item-t">字体大小</text>
-						<text class="more-item-d">当前 · {{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
+					<view class="more-divider"></view>
+					<view class="more-item" @click="openFontScale">
+						<view class="more-item-ico gold">字</view>
+						<view class="more-item-main">
+							<text class="more-item-t">字体大小</text>
+							<text class="more-item-d">当前 · {{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
+						</view>
+						<text class="more-item-go">›</text>
 					</view>
-					<text class="more-item-go">›</text>
-				</view>
-				<view class="more-item" @click="goSwitchIdentity">
-					<view class="more-item-ico red">换</view>
-					<view class="more-item-main">
-						<text class="more-item-t">切换身份</text>
-						<text class="more-item-d">返回中转页重新选择主播 / 客服</text>
+					<view class="more-item" @click="goSwitchIdentity">
+						<view class="more-item-ico red">换</view>
+						<view class="more-item-main">
+							<text class="more-item-t">切换身份</text>
+							<text class="more-item-d">返回中转页重新选择主播 / 客服</text>
+						</view>
+						<text class="more-item-go">›</text>
 					</view>
-					<text class="more-item-go">›</text>
-				</view>
-				<view class="more-item danger" @click="doLogout">
-					<view class="more-item-ico red">退</view>
-					<view class="more-item-main">
-						<text class="more-item-t">退出登录</text>
-						<text class="more-item-d">清除本地登录态，返回身份选择页</text>
+					<view class="more-item danger" @click="doLogout">
+						<view class="more-item-ico red">退</view>
+						<view class="more-item-main">
+							<text class="more-item-t">退出登录</text>
+							<text class="more-item-d">清除本地登录态，返回身份选择页</text>
+						</view>
+						<text class="more-item-go">›</text>
 					</view>
-					<text class="more-item-go">›</text>
-				</view>
+				</scroll-view>
 			</view>
 		</view>
 
@@ -730,52 +732,51 @@
 	.global-go { display: block; margin-top: 8rpx; font-size: var(--fs-caption); color: $gf-cinnabar; text-align: right; }
 
 	/* ============================================================
-	 * 字体缩放：所有关键文字节点通过 --gf-font-scale CSS 变量统一缩放
-	 * 根容器 <view class="page gf-page"> 通过 :style 注入 --gf-font-scale
-	 * uni-app 编译 rpx → px/vw 后 calc 正常工作
+	 * 适老化 CSS 变量覆盖（所有字号引用 var(--fs-body / --fs-subtitle / --fs-caption / --fs-title)）
+	 * 根容器 page-shell 挂 .a11y.a11y-lvN 类 → a11y.scss 注入对应档位 CSS 变量
 	 * ============================================================ */
 	.page.gf-page {
-		.gf-title { font-size: calc(40rpx * var(--gf-font-scale, 1)); }
-		.gf-subtitle { font-size: calc(19rpx * var(--gf-font-scale, 1)); }
-		.gf-tag { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
-		.gf-state-text { font-size: calc(25rpx * var(--gf-font-scale, 1)); }
+		.gf-title { font-size: var(--fs-title); }
+		.gf-subtitle { font-size: calc(var(--fs-caption) - 1rpx); }
+		.gf-tag { font-size: var(--fs-caption); }
+		.gf-state-text { font-size: calc(var(--fs-body) - 2rpx); }
 
 		/* 运营公告 */
-		.kf-tip-title { font-size: calc(26rpx * var(--gf-font-scale, 1)); }
-		.kf-tip-summary { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
-		.kf-tip-sub { font-size: calc(22rpx * var(--gf-font-scale, 1)); }
-		.kf-tip-line { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
-		.kf-tip-arrow { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+		.kf-tip-title { font-size: calc(var(--fs-subtitle) + 2rpx); }
+		.kf-tip-summary { font-size: var(--fs-caption); }
+		.kf-tip-sub { font-size: calc(var(--fs-caption) + 2rpx); }
+		.kf-tip-line { font-size: var(--fs-caption); }
+		.kf-tip-arrow { font-size: var(--fs-caption); }
 
 		/* 操作条 */
-		.search-ico { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
-		.search-input { font-size: calc(25rpx * var(--gf-font-scale, 1)); }
-		.act-btn { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
+		.search-ico { font-size: var(--fs-subtitle); }
+		.search-input { font-size: calc(var(--fs-body) - 2rpx); }
+		.act-btn { font-size: var(--fs-subtitle); }
 
 		/* 客户卡片 */
-		.c-avatar { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
-		.c-name { font-size: calc(27rpx * var(--gf-font-scale, 1)); }
-		.c-name-nick { font-size: calc(22rpx * var(--gf-font-scale, 1)); }
-		.c-unread { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
-		.c-preview { font-size: calc(22rpx * var(--gf-font-scale, 1)); }
-		.c-time { font-size: calc(19rpx * var(--gf-font-scale, 1)); }
-		.c-admin { font-size: calc(19rpx * var(--gf-font-scale, 1)); }
+		.c-avatar { font-size: var(--fs-subtitle); }
+		.c-name { font-size: var(--fs-body); }
+		.c-name-nick { font-size: calc(var(--fs-caption) + 2rpx); }
+		.c-unread { font-size: var(--fs-caption); }
+		.c-preview { font-size: calc(var(--fs-caption) + 2rpx); }
+		.c-time { font-size: calc(var(--fs-caption) - 1rpx); }
+		.c-admin { font-size: calc(var(--fs-caption) - 1rpx); }
 
 		/* 更多菜单 */
-		.more-menu-hd { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
-		.more-item-ico { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
-		.more-item-t { font-size: calc(27rpx * var(--gf-font-scale, 1)); }
-		.more-item-d { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
-		.more-item-go { font-size: calc(38rpx * var(--gf-font-scale, 1)); }
+		.more-menu-hd { font-size: var(--fs-subtitle); }
+		.more-item-ico { font-size: var(--fs-subtitle); }
+		.more-item-t { font-size: var(--fs-body); }
+		.more-item-d { font-size: var(--fs-caption); }
+		.more-item-go { font-size: calc(var(--fs-title) - 2rpx); }
 
 		/* 长按菜单 */
-		.ctx-item { font-size: calc(25rpx * var(--gf-font-scale, 1)); }
+		.ctx-item { font-size: calc(var(--fs-body) - 2rpx); }
 
 		/* 全局搜索结果 */
-		.global-name { font-size: calc(25rpx * var(--gf-font-scale, 1)); }
-		.global-time { font-size: calc(19rpx * var(--gf-font-scale, 1)); }
-		.global-preview { font-size: calc(22rpx * var(--gf-font-scale, 1)); }
-		.global-go { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+		.global-name { font-size: calc(var(--fs-body) - 2rpx); }
+		.global-time { font-size: calc(var(--fs-caption) - 1rpx); }
+		.global-preview { font-size: calc(var(--fs-caption) + 2rpx); }
+		.global-go { font-size: var(--fs-caption); }
 	}
 
 	/* ---------- 字体设置弹窗 ---------- */

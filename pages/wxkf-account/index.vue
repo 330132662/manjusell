@@ -438,8 +438,7 @@
 	.link-url { font-size: 22rpx; line-height: 1.6; color: $gf-indigo; word-break: break-all; }
 	.link-card .gf-btn { align-self: flex-start; padding: 0 28rpx; height: 60rpx; line-height: 60rpx; font-size: 22rpx; }
 
-	.gf-sheet { width: calc(100% - 64rpx); max-height: 78vh; }
-	.gf-sheet-bd { max-height: 56vh; }
+	.gf-sheet { width: calc(100% - 64rpx); max-height: 78vh; }	/* .gf-sheet-bd max-height 由 a11y.scss 全局兜底 */
 	.gf-sheet-ft .gf-btn { flex: 1; }
 	.avatar-upload {
 		margin-top: 10rpx; width: 160rpx; height: 160rpx; border-radius: 12rpx;

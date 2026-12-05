@@ -1,4 +1,4 @@
-<template>
+﻿<template>
 	<page-shell>
 	<view class="page gf-page" :style="capsuleSafeStyle">
 		<watermark-overlay />
@@ -501,8 +501,7 @@
 	.bulk-bar .gf-btn { flex: 1; height: 72rpx; line-height: 72rpx; font-size: 23rpx; }
 	.retry-link { color: $gf-cinnabar; font-size: 21rpx; text-decoration: underline; }
 
-	.sheet-wide { width: calc(100% - 40rpx); max-height: 82vh; }
-	.gf-sheet-bd { max-height: 62vh; }
+	.sheet-wide { width: calc(100% - 40rpx); max-height: 82vh; }	/* .gf-sheet-bd max-height 由 a11y.scss 全局兜底 */
 	.detail-row { display: flex; gap: 16rpx; padding: 12rpx 0; border-bottom: 1rpx solid $gf-line-soft; }
 	.detail-label { flex-shrink: 0; width: 170rpx; font-size: 21rpx; color: $gf-ink-3; }
 	.detail-value { flex: 1; font-size: 22rpx; color: $gf-ink; word-break: break-all; }
