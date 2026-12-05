@@ -395,10 +395,12 @@
 </script>
 
 <template>
+	<page-shell>
 	<view class="shouye_wrapM7nR3" :style="capsuleSafeStyle">
 		<watermark-overlay />
 
 	</view>
+	</page-shell>
 </template>
 
 <style scoped>

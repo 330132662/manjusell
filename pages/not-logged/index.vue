@@ -1,4 +1,5 @@
 <template>
+	<page-shell>
 	<view class="page gf-page" :style="capsuleSafeStyle">
 		<view class="gf-topbar">
 			<view class="gf-topbar-mid">
@@ -92,6 +93,16 @@
 
 				</view>
 
+				<!-- ===== 字体大小调节 ===== -->
+				<view class="font-scale-entry" @click="openFontScale">
+					<view class="fse-ico">字</view>
+					<view class="fse-main">
+						<text class="fse-t">字体大小</text>
+						<text class="fse-d">当前 · {{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
+					</view>
+					<text class="fse-go">›</text>
+				</view>
+
 				<!-- ===== 分享给好友（小程序 open-type=share 触发 onShareAppMessage） ===== -->
 				<!-- #ifdef MP-WEIXIN -->
 				<button class="share-btn" open-type="share">
@@ -103,7 +114,43 @@
 			</view>
 		</scroll-view>
 
+		<!-- 字体大小设置弹窗 -->
+		<view v-if="fontScaleVisible" class="gf-mask" @click="fontScaleVisible = false">
+			<view class="gf-sheet" @click.stop>
+				<view class="gf-sheet-hd"><text>字体大小</text><text class="gf-sheet-x" @click="fontScaleVisible = false">✕</text></view>
+				<view class="gf-sheet-bd font-scale-bd">
+					<!-- 预览区 -->
+					<view class="fs-preview">
+						<text class="fs-preview-name" :style="{ fontSize: scaleRpx(34) }">鼎耀工作台 · 登录入口</text>
+						<text class="fs-preview-msg" :style="{ fontSize: scaleRpx(24) }">点击下方按钮进入相应功能模块。</text>
+						<text class="fs-preview-time" :style="{ fontSize: scaleRpx(20) }">当前档位 · {{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
+					</view>
+					<!-- 横向 5 档 -->
+					<view class="fs-slider">
+						<view
+							v-for="(lv, i) in fontScaleLevels()"
+							:key="i"
+							class="fs-dot"
+							:class="{ on: fontScaleLevelIndex() === i }"
+							@click="chooseFontScaleLevel(i)"
+						>
+							<view class="fs-circle">
+								<text :style="{ fontSize: scaleRpx(14 + i * 2) }">A</text>
+							</view>
+							<text class="fs-dot-label">{{ lv.label }}</text>
+						</view>
+					</view>
+					<!-- 恢复默认 -->
+					<view class="fs-reset" @click="chooseFontScaleLevel(0)">恢复默认（标准 1.0x）</view>
+				</view>
+				<view class="gf-sheet-ft">
+					<view class="gf-btn gf-btn-ghost" @click="fontScaleVisible = false">完成</view>
+				</view>
+			</view>
+		</view>
+
 	</view>
+	</page-shell>
 </template>
 
 <script>
@@ -173,6 +220,7 @@
 				videoTitle: COS_VIDEO_TITLE || '视频介绍',
 				// 静默登录中的防重复点击标记（不再弹授权层）
 				studentLogging: false,
+				fontScaleVisible: false,
 				notices: [
 
 					{
@@ -190,6 +238,14 @@
 		methods: {
 			toggleNotice(id) {
 				this.expandedId = this.expandedId === id ? 0 : id
+			},
+			/** 打开字体大小设置弹窗 */
+			openFontScale() {
+				this.fontScaleVisible = true
+			},
+			/** 选择字体档位：实时生效 + 持久化（与客服工作台共用 gfFontScale 缓存键） */
+			chooseFontScaleLevel(idx) {
+				this.setFontScaleLevel(idx)
 			},
 			goAnchorLogin() {
 				goLoginPage()
@@ -656,5 +712,151 @@
 	.share-btn-ico {
 		font-size: 30rpx;
 		color: $gf-cinnabar;
+	}
+
+	/* ============================================================
+	 * 字体缩放：与客服工作台共用 --gf-font-scale CSS 变量
+	 * 根容器通过 :style 注入 --gf-font-scale，key: gfFontScale
+	 * ============================================================ */
+	.page.gf-page {
+		.gf-title { font-size: calc(40rpx * var(--gf-font-scale, 1)); }
+		.gf-tag { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+		.gf-state-text { font-size: calc(25rpx * var(--gf-font-scale, 1)); }
+
+		/* 登录卡片 */
+		.login-card-title { font-size: calc(34rpx * var(--gf-font-scale, 1)); }
+		.login-card-sub { font-size: calc(22rpx * var(--gf-font-scale, 1)); }
+		.login-card-desc { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
+
+		/* 公告 */
+		.board-lead-text { font-size: calc(23rpx * var(--gf-font-scale, 1)); }
+		.notice-tag { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+		.notice-title { font-size: calc(27rpx * var(--gf-font-scale, 1)); }
+		.notice-arrow { font-size: calc(21rpx * var(--gf-font-scale, 1)); }
+		.notice-date { font-size: calc(21rpx * var(--gf-font-scale, 1)); }
+		.notice-content { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
+
+		/* 视频占位 */
+		.video-placeholder-text { font-size: calc(26rpx * var(--gf-font-scale, 1)); }
+		.video-placeholder-sub { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+
+		/* 分享按钮 */
+		.share-btn { font-size: calc(26rpx * var(--gf-font-scale, 1)); }
+		.share-btn-ico { font-size: calc(30rpx * var(--gf-font-scale, 1)); }
+	}
+
+	/* ---------- 字体设置入口卡片 ---------- */
+	.font-scale-entry {
+		display: flex;
+		align-items: center;
+		gap: 16rpx;
+		width: 100%;
+		height: 84rpx;
+		margin-bottom: 18rpx;
+		padding: 0 24rpx;
+		background: $gf-card;
+		border: 1rpx solid $gf-line;
+		border-radius: 14rpx;
+	}
+	.fse-ico {
+		flex-shrink: 0;
+		width: 52rpx;
+		height: 52rpx;
+		line-height: 52rpx;
+		text-align: center;
+		border-radius: 8rpx;
+		font-size: 24rpx;
+		font-weight: 700;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		color: #8a6a1f;
+		border: 2rpx solid $gf-gold;
+		background: rgba(201, 162, 75, 0.14);
+	}
+	.fse-main { flex: 1; display: flex; flex-direction: column; gap: 4rpx; }
+	.fse-t { font-size: 27rpx; font-weight: 600; color: $gf-ink; }
+	.fse-d { font-size: 20rpx; color: $gf-ink-3; }
+	.fse-go { font-size: 38rpx; color: $gf-ink-3; }
+
+	/* ---------- 字体设置弹窗 ---------- */
+	.font-scale-bd { padding-top: 32rpx; }
+	.fs-preview {
+		background: rgba(253, 246, 230, 0.7);
+		border: 1rpx solid $gf-line-soft;
+		border-radius: 14rpx;
+		padding: 24rpx 26rpx;
+		margin-bottom: 32rpx;
+		display: flex;
+		flex-direction: column;
+		gap: 10rpx;
+	}
+	.fs-preview-name {
+		font-weight: 700;
+		color: $gf-ink;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	}
+	.fs-preview-msg { color: $gf-ink-2; line-height: 1.6; }
+	.fs-preview-time { color: $gf-ink-3; letter-spacing: 1rpx; }
+
+	.fs-slider {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		position: relative;
+		padding: 0 8rpx;
+	}
+	.fs-slider::before {
+		content: '';
+		position: absolute;
+		left: 40rpx;
+		right: 40rpx;
+		top: 34rpx;
+		height: 2rpx;
+		background: $gf-line;
+		z-index: 0;
+	}
+	.fs-dot {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12rpx;
+		position: relative;
+		z-index: 1;
+	}
+	.fs-circle {
+		width: 68rpx;
+		height: 68rpx;
+		border-radius: 50%;
+		border: 2rpx solid $gf-line;
+		background: #fffdf7;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		font-weight: 700;
+		color: $gf-ink-3;
+		transition: all 0.18s ease;
+	}
+	.fs-dot.on .fs-circle {
+		background: $gf-cinnabar;
+		border-color: $gf-cinnabar;
+		color: #fffdf7;
+		box-shadow: 0 6rpx 18rpx rgba(178, 58, 46, 0.3);
+		transform: scale(1.08);
+	}
+	.fs-dot-label {
+		font-size: 20rpx;
+		color: $gf-ink-3;
+		letter-spacing: 1rpx;
+	}
+	.fs-dot.on .fs-dot-label {
+		color: $gf-cinnabar;
+		font-weight: 700;
+	}
+	.fs-reset {
+		text-align: center;
+		padding: 24rpx 0 8rpx;
+		font-size: 22rpx;
+		color: $gf-ink-3;
+		letter-spacing: 1rpx;
 	}
 </style>

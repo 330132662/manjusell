@@ -1,4 +1,5 @@
 <template>
+	<page-shell>
 	<view class="page gf-page" :style="capsuleSafeStyle">
 		<watermark-overlay />
 		<view class="gf-topbar">
@@ -62,6 +63,7 @@
 			<view class="gf-btn gf-btn-primary" @click="goReport">写日报</view>
 		</view>
 	</view>
+	</page-shell>
 </template>
 
 <script>

@@ -1,0 +1,106 @@
+/**
+ * 适老化 5 档位 — 根容器类产出
+ * 全局引入（App.vue），所有页面在 page-shell 包裹后自动继承
+ *
+ * 结构：.a11y.a11y-lvN { --fs-body: ...; --hit-min: ...; ... }
+ * 所有组件样式只写 var(--xxx)，禁止写死 rpx
+ */
+
+@import 'a11y-vars';
+
+// ========= 5 档位根容器类 =========
+@each $lv, $map in $a11y-maps {
+	.a11y.a11y-lv#{$lv} {
+		--fs-body: #{map-get($map, fs-body)};
+		--fs-subtitle: #{map-get($map, fs-subtitle)};
+		--fs-caption: #{map-get($map, fs-caption)};
+		--fs-title: #{map-get($map, fs-title)};
+		--icon-size: #{map-get($map, icon-size)};
+		--hit-min: #{map-get($map, hit-min)};
+		--lh-body: #{map-get($map, lh-body)};
+		--gap-1: #{map-get($map, gap-1)};
+		--gap-2: #{map-get($map, gap-2)};
+		--gap-3: #{map-get($map, gap-3)};
+		--btn-height: #{map-get($map, btn-height)};
+		--text-primary: #{map-get($map, text-primary)};
+		--text-secondary: #{map-get($map, text-secondary)};
+	}
+}
+
+// ========= 通用组件适配 =========
+// 这些选择器在国风体系里广泛使用，统一挂 var() 覆盖
+// 选择器权重高于原样式（.a11y .gf-btn 比 .gf-btn 多一个类），自然覆盖
+
+.a11y {
+	// 正文颜色覆盖
+	.gf-page {
+		color: var(--text-primary);
+		font-size: var(--fs-body);
+		line-height: var(--lh-body);
+	}
+
+	// --- 导航栏 ---
+	.gf-topbar .gf-title { font-size: var(--fs-title); }
+	.gf-topbar .gf-subtitle { font-size: var(--fs-caption); }
+	.gf-back, .gf-back-ico, .topbar-holder .more-btn, .gf-sheet-x {
+		min-width: var(--hit-min);
+		min-height: var(--hit-min);
+		line-height: var(--hit-min);
+	}
+
+	// --- 按钮 ---
+	.gf-btn, .gf-btn-primary, .gf-btn-ghost, .gf-btn-danger {
+		height: var(--btn-height);
+		font-size: var(--fs-body);
+		min-height: var(--hit-min);
+	}
+	.gf-btn-sm { font-size: var(--fs-caption); min-height: var(--hit-min); height: auto; padding: 0 var(--gap-2); }
+	.gf-btn-main {
+		height: var(--btn-height);
+		font-size: var(--fs-title);
+		min-height: var(--hit-min);
+	}
+
+	// --- 输入框 ---
+	.gf-input, .gf-textarea, .search-input {
+		font-size: var(--fs-body);
+		min-height: var(--hit-min);
+	}
+
+	// --- 标签 ---
+	.gf-tag { font-size: var(--fs-caption); }
+
+	// --- 列表项 ---
+	.gf-li, .gf-row, .ctx-item { font-size: var(--fs-body); }
+	.gf-li-d, .gf-row-k { font-size: var(--fs-caption); color: var(--text-secondary); }
+
+	// --- TabBar（gf-tabbar 自定义组件 scoped 样式） ---
+	.gf-tabbar { height: calc(var(--btn-height) + env(safe-area-inset-bottom)); }
+	.gf-tabbar .gf-tab { min-height: var(--hit-min); gap: calc(var(--gap-1) / 2); }
+	.gf-tabbar .gf-tab-txt { font-size: var(--fs-caption); }
+	.gf-tabbar .gf-tab-seal {
+		width: var(--icon-size); height: var(--icon-size);
+		line-height: calc(var(--icon-size) - 4rpx);
+		font-size: calc(var(--fs-caption) + 2rpx);
+	}
+	.gf-tabbar .gf-dot { min-width: calc(var(--fs-caption) + 10rpx); height: calc(var(--fs-caption) + 10rpx); font-size: calc(var(--fs-caption) - 2rpx); }
+
+	// --- 空状态 ---
+	.gf-state-text { font-size: var(--fs-body); }
+
+	// --- 弹窗 ---
+	.gf-sheet-hd { font-size: var(--fs-title); }
+	.gf-sheet-bd { padding: var(--gap-2); }
+
+	// --- 按钮（uni-app 原生 <button>） ---
+	button.gf-btn-main, button.login-btn, button.student-btn, button.share-btn {
+		font-size: var(--fs-body);
+		min-height: var(--hit-min);
+	}
+
+	// --- 图标热区兜底 ---
+	.act-btn, .more-item-ico, .gf-seal {
+		min-width: var(--icon-size);
+		min-height: var(--icon-size);
+	}
+}

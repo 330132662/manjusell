@@ -1,4 +1,5 @@
-<template>
+﻿<template>
+	<page-shell>
 	<view class="page gf-page" :style="capsuleSafeStyle">
 		<watermark-overlay />
 		<!-- ===== 顶栏 ===== -->
@@ -192,6 +193,7 @@
 		<!-- ===== 底部四 Tab（统一组件） ===== -->
 		<gf-tabbar active="mine" />
 	</view>
+	</page-shell>
 </template>
 
 <script setup>

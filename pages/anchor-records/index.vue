@@ -1,4 +1,5 @@
-<template>
+﻿<template>
+	<page-shell>
 	<view class="page" :style="capsuleSafeStyle">
 		<watermark-overlay />
 		<!-- 顶栏 -->
@@ -70,6 +71,7 @@
 			</view>
 		</view>
 	</view>
+	</page-shell>
 </template>
 
 <script setup>

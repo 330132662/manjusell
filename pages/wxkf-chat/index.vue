@@ -1,4 +1,5 @@
 <template>
+	<page-shell>
 	<view class="page gf-page" :style="capsuleSafeStyle">
 		<watermark-overlay />
 		<!-- 聊天头 -->
@@ -17,11 +18,11 @@
 			</view>
 			<view class="ch-acts">
 				<view class="ch-act" @click="openRemark">备</view>
-				<view class="ch-act" @click="openOrders">单</view>
+				<!-- <view class="ch-act" @click="openOrders">单</view> -->
 				<view class="ch-act" @click="openExtVideos">片</view>
 				<view class="ch-act" @click="openProfile">析</view>
-				<view class="ch-act" @click="handleManualSync">同</view>
-				<view class="ch-act" @click="openTakeover">接</view>
+				<!-- <view class="ch-act" @click="handleManualSync">同</view> -->
+				<!-- <view class="ch-act" @click="openTakeover">接</view> -->
 			</view>
 		</view>
 
@@ -403,6 +404,7 @@
 			</view>
 		</view>
 	</view>
+	</page-shell>
 </template>
 
 <script>

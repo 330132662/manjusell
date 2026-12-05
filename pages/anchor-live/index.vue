@@ -1,4 +1,5 @@
 <template>
+	<page-shell>
 	<view class="live-page" :style="capsuleSafeStyle">
 		<watermark-overlay />
 		<view class="live-head">
@@ -79,6 +80,7 @@
 			</view>
 		</view>
 	</view>
+	</page-shell>
 </template>
 
 <script>

@@ -1,4 +1,5 @@
 <template>
+	<page-shell>
 	<view class="page gf-page" :style="capsuleSafeStyle">
 		<!-- ===== 顶栏 ===== -->
 		<view class="gf-topbar">
@@ -89,6 +90,7 @@
 			</view>
 		</scroll-view>
 	</view>
+	</page-shell>
 </template>
 
 <script setup>

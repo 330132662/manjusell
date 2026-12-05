@@ -1,0 +1,98 @@
+/**
+ * 适老化 5 档位参数表 — 纯变量，不产出 CSS
+ * 供 <style scoped lang="scss"> @import '@/styles/a11y-vars.scss'; 复用
+ *
+ * 变量 -- 转为 CSS 变量后由 a11y.scss 的 .a11y-lvN 类挂载到根容器
+ * 所有页面/组件统一引用 CSS 变量（var(--fs-body) 等），禁止写死字号/热区/间距
+ *
+ * L1 = 当前基线（精确匹配 guofeng.scss + 页面 scoped style 的实际字号）
+ *      改造后 L1 视觉必须与现状完全一致，±0rpx
+ */
+
+// ========= 5 档位 =========
+// 设计基准：L1 匹配现状，L2~L5 在此基础上逐步放大（每档 ~12~15%）
+$a11y-lv1: (
+	fs-body: 27rpx,
+	fs-subtitle: 24rpx,
+	fs-caption: 20rpx,
+	fs-title: 40rpx,
+	icon-size: 40rpx,
+	hit-min: 88rpx,
+	lh-body: 1.4,
+	gap-1: 12rpx,
+	gap-2: 24rpx,
+	gap-3: 32rpx,
+	btn-height: 88rpx,
+	text-primary: #1a1815,
+	text-secondary: #8c8274
+);
+
+$a11y-lv2: (
+	fs-body: 30rpx,
+	fs-subtitle: 26rpx,
+	fs-caption: 24rpx,
+	fs-title: 44rpx,
+	icon-size: 44rpx,
+	hit-min: 92rpx,
+	lh-body: 1.45,
+	gap-1: 14rpx,
+	gap-2: 26rpx,
+	gap-3: 36rpx,
+	btn-height: 96rpx,
+	text-primary: #151310,
+	text-secondary: #756c5f
+);
+
+$a11y-lv3: (
+	fs-body: 34rpx,
+	fs-subtitle: 30rpx,
+	fs-caption: 27rpx,
+	fs-title: 48rpx,
+	icon-size: 48rpx,
+	hit-min: 100rpx,
+	lh-body: 1.5,
+	gap-1: 16rpx,
+	gap-2: 28rpx,
+	gap-3: 40rpx,
+	btn-height: 104rpx,
+	text-primary: #11100d,
+	text-secondary: #5b5348
+);
+
+$a11y-lv4: (
+	fs-body: 38rpx,
+	fs-subtitle: 34rpx,
+	fs-caption: 30rpx,
+	fs-title: 56rpx,
+	icon-size: 56rpx,
+	hit-min: 108rpx,
+	lh-body: 1.55,
+	gap-1: 18rpx,
+	gap-2: 32rpx,
+	gap-3: 44rpx,
+	btn-height: 112rpx,
+	text-primary: #000000,
+	text-secondary: #3f3a33
+);
+
+$a11y-lv5: (
+	fs-body: 44rpx,
+	fs-subtitle: 40rpx,
+	fs-caption: 34rpx,
+	fs-title: 64rpx,
+	icon-size: 64rpx,
+	hit-min: 120rpx,
+	lh-body: 1.6,
+	gap-1: 20rpx,
+	gap-2: 36rpx,
+	gap-3: 48rpx,
+	btn-height: 120rpx,
+	text-primary: #000000,
+	text-secondary: #222020
+);
+
+// ========= 档位标签 =========
+$a11y-labels: (1: '标准', 2: '稍大', 3: '大', 4: '特大', 5: '超大');
+
+// ========= 导出给 a11y.scss 使用的 map =========
+$a11y-maps: (1: $a11y-lv1, 2: $a11y-lv2, 3: $a11y-lv3, 4: $a11y-lv4, 5: $a11y-lv5);

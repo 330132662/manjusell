@@ -1,4 +1,5 @@
-<template>
+﻿<template>
+	<page-shell>
 	<view class="page gf-page" :style="capsuleSafeStyle">
 		<watermark-overlay />
 		<!-- ===== 顶栏 ===== -->
@@ -153,6 +154,7 @@
 			</view>
 		</scroll-view>
 	</view>
+	</page-shell>
 </template>
 
 <script>

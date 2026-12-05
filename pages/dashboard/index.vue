@@ -1,4 +1,5 @@
 <template>
+  <page-shell>
   <view class="dashboard-page" :style="capsuleSafeStyle">
 		<watermark-overlay />
     <!-- 顶部导航栏 - 手机端显示 -->
@@ -265,6 +266,7 @@
     <!-- 移动端侧边栏遮罩 -->
     <view class="sidebar-mask" v-if="sidebarOpen" @click="toggleSidebar"></view>
   </view>
+  </page-shell>
 </template>
 
 <script setup>

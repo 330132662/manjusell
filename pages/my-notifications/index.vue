@@ -1,4 +1,5 @@
-<template>
+﻿<template>
+	<page-shell>
 	<view class="page" :style="capsuleSafeStyle">
 		<watermark-overlay />
 		<view class="topbar">
@@ -40,6 +41,7 @@
 			</view>
 		</scroll-view>
 	</view>
+	</page-shell>
 </template>
 
 <script>

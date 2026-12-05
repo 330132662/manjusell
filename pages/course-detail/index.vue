@@ -1,4 +1,6 @@
 <template>
+	<page-shell>
+	</page-shell>
 </template>
 
 <script setup>

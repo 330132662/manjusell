@@ -1,4 +1,5 @@
-<template>
+﻿<template>
+	<page-shell>
 	<view class="payment-container">
 		<watermark-overlay />
 		<!-- 返回链接 -->
@@ -163,6 +164,7 @@
 			<text class="agreement-text">购买即表示同意《用户协议》和《退款政策》</text>
 		</view>
 	</view>
+	</page-shell>
 </template>
 
 <script setup>

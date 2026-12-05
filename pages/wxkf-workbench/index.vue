@@ -1,4 +1,5 @@
-<template>
+﻿<template>
+	<page-shell>
 	<view class="page gf-page" :style="capsuleSafeStyle">
 		<watermark-overlay />
 		<view class="gf-topbar">
@@ -57,11 +58,27 @@
 					<text class="more-item-go">›</text>
 				</view>
 				<view class="more-divider"></view>
+				<view class="more-item" @click="openFontScale">
+					<view class="more-item-ico gold">字</view>
+					<view class="more-item-main">
+						<text class="more-item-t">字体大小</text>
+						<text class="more-item-d">当前 · {{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
+					</view>
+					<text class="more-item-go">›</text>
+				</view>
 				<view class="more-item" @click="goSwitchIdentity">
 					<view class="more-item-ico red">换</view>
 					<view class="more-item-main">
 						<text class="more-item-t">切换身份</text>
 						<text class="more-item-d">返回中转页重新选择主播 / 客服</text>
+					</view>
+					<text class="more-item-go">›</text>
+				</view>
+				<view class="more-item danger" @click="doLogout">
+					<view class="more-item-ico red">退</view>
+					<view class="more-item-main">
+						<text class="more-item-t">退出登录</text>
+						<text class="more-item-d">清除本地登录态，返回身份选择页</text>
 					</view>
 					<text class="more-item-go">›</text>
 				</view>
@@ -208,7 +225,43 @@
 				</view>
 			</view>
 		</view>
+
+		<!-- 字体大小设置弹窗 -->
+		<view v-if="fontScaleVisible" class="gf-mask" @click="fontScaleVisible = false">
+			<view class="gf-sheet" @click.stop>
+				<view class="gf-sheet-hd"><text>字体大小</text><text class="gf-sheet-x" @click="fontScaleVisible = false">✕</text></view>
+				<view class="gf-sheet-bd font-scale-bd">
+					<!-- 预览区 -->
+					<view class="fs-preview">
+						<text class="fs-preview-name" :style="{ fontSize: scaleRpx(27) }">高手（鼎耀老师客服）</text>
+						<text class="fs-preview-msg" :style="{ fontSize: scaleRpx(22) }">同学你好，请看一下这段文字效果。</text>
+						<text class="fs-preview-time" :style="{ fontSize: scaleRpx(19) }">当前档位 · {{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
+					</view>
+					<!-- 横向 5 档 -->
+					<view class="fs-slider">
+						<view
+							v-for="(lv, i) in fontScaleLevels()"
+							:key="i"
+							class="fs-dot"
+							:class="{ on: fontScaleLevelIndex() === i }"
+							@click="chooseFontScaleLevel(i)"
+						>
+							<view class="fs-circle">
+								<text :class="'fs-circle-text-' + i" :style="{ fontSize: scaleRpx(14 + i * 2) }">A</text>
+							</view>
+							<text class="fs-dot-label">{{ lv.label }}</text>
+						</view>
+					</view>
+					<!-- 恢复默认 -->
+					<view class="fs-reset" @click="chooseFontScaleLevel(0)">恢复默认（标准 1.0x）</view>
+				</view>
+				<view class="gf-sheet-ft">
+					<view class="gf-btn gf-btn-ghost" @click="fontScaleVisible = false">完成</view>
+				</view>
+			</view>
+		</view>
 	</view>
+	</page-shell>
 </template>
 
 <script>
@@ -218,6 +271,7 @@
 	import {
 		backToEntry,
 		enterWorkspace,
+		clearLoginSession,
 		SERVICE_PAGE,
 		SERVICE_DASHBOARD_PAGE,
 		SERVICE_ACCOUNT_PAGE,
@@ -253,6 +307,7 @@
 				globalResults: [],
 				globalSearching: false,
 				globalSearched: false,
+				fontScaleVisible: false,
 				autoReplyPending: {},
 				orderStatusPending: {},
 				// 运营公告静态文案（后台 index.vue 原样迁移）
@@ -502,6 +557,28 @@
 				this.moreVisible = false
 				backToEntry()
 			},
+			/** 退出登录：清除缓存 + 回身份选择页（not-logged） */
+			doLogout() {
+				this.moreVisible = false
+				uni.showModal({
+					title: '退出登录',
+					content: '确认要退出登录吗？',
+					success: (r) => {
+						if (!r.confirm) return
+						try { clearLoginSession() } catch (e) {}
+						uni.reLaunch({ url: '/pages/not-logged/index' })
+					}
+				})
+			},
+			/** 打开字体大小设置 */
+			openFontScale() {
+				this.moreVisible = false
+				this.fontScaleVisible = true
+			},
+			/** 选择字体档位：实时生效 + 持久化 */
+			chooseFontScaleLevel(idx) {
+				this.setFontScaleLevel(idx)
+			},
 			goBack() { backToEntry() }
 		}
 	}
@@ -514,7 +591,7 @@
 	.topbar-holder { width: 64rpx; display: flex; align-items: center; justify-content: flex-end; }
 	.more-btn {
 		width: 56rpx; height: 56rpx; line-height: 48rpx; text-align: center;
-		font-size: 30rpx; font-weight: 700; letter-spacing: 2rpx;
+		font-size: calc(var(--fs-title) - 10rpx); font-weight: 700; letter-spacing: 2rpx;
 		color: $gf-cinnabar; border: 1rpx solid $gf-line; border-radius: 10rpx;
 		background: $gf-card;
 		&:active { background: rgba(178, 58, 46, 0.06); }
@@ -535,7 +612,7 @@
 	.more-menu-hd {
 		padding: 16rpx 24rpx 12rpx;
 		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-		font-size: 24rpx; font-weight: 700; color: $gf-ink; letter-spacing: 2rpx;
+		font-size: var(--fs-subtitle); font-weight: 700; color: $gf-ink; letter-spacing: 2rpx;
 	}
 	.more-item {
 		display: flex; align-items: center; gap: 16rpx;
@@ -544,16 +621,16 @@
 	}
 	.more-item-ico {
 		flex-shrink: 0; width: 52rpx; height: 52rpx; line-height: 52rpx; text-align: center;
-		border-radius: 8rpx; font-size: 24rpx; font-weight: 700;
+		border-radius: 8rpx; font-size: var(--fs-subtitle); font-weight: 700;
 		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
 		&.ink { color: $gf-indigo; border: 2rpx solid $gf-indigo; background: rgba(58, 74, 82, 0.06); }
 		&.gold { color: #8a6a1f; border: 2rpx solid $gf-gold; background: rgba(201, 162, 75, 0.1); }
 		&.red { color: $gf-cinnabar; border: 2rpx solid $gf-cinnabar; background: rgba(178, 58, 46, 0.06); }
 	}
 	.more-item-main { flex: 1; display: flex; flex-direction: column; gap: 6rpx; }
-	.more-item-t { font-size: 27rpx; font-weight: 600; color: $gf-ink; }
-	.more-item-d { font-size: 20rpx; color: $gf-ink-3; }
-	.more-item-go { font-size: 38rpx; color: $gf-ink-3; }
+	.more-item-t { font-size: var(--fs-body); font-weight: 600; color: $gf-ink; }
+	.more-item-d { font-size: var(--fs-caption); color: $gf-ink-3; }
+	.more-item-go { font-size: calc(var(--fs-title) - 2rpx); color: $gf-ink-3; }
 	.more-divider { height: 1rpx; background: $gf-line-soft; margin: 8rpx 24rpx; }
 
 	/* 运营公告 */
@@ -566,16 +643,16 @@
 		overflow: hidden;
 	}
 	.kf-tip-head { display: flex; align-items: center; gap: 10rpx; padding: 18rpx 20rpx; }
-	.kf-tip-icon { font-size: 26rpx; }
-	.kf-tip-title { font-size: 26rpx; font-weight: 700; color: $gf-ink; }
-	.kf-tip-summary { flex: 1; font-size: 20rpx; color: $gf-ink-3; }
-	.kf-tip-arrow { font-size: 20rpx; color: $gf-cinnabar; }
+	.kf-tip-icon { font-size: calc(var(--fs-subtitle) + 2rpx); }
+	.kf-tip-title { font-size: calc(var(--fs-subtitle) + 2rpx); font-weight: 700; color: $gf-ink; }
+	.kf-tip-summary { flex: 1; font-size: var(--fs-caption); color: $gf-ink-3; }
+	.kf-tip-arrow { font-size: var(--fs-caption); color: $gf-cinnabar; }
 	.kf-tip-body { padding: 0 20rpx 20rpx; }
 	.kf-tip-col { margin-top: 16rpx; }
-	.kf-tip-sub { display: block; font-size: 22rpx; font-weight: 700; margin-bottom: 8rpx; }
+	.kf-tip-sub { display: block; font-size: calc(var(--fs-caption) + 2rpx); font-weight: 700; margin-bottom: 8rpx; }
 	.kf-tip-sub.red { color: $gf-cinnabar; }
 	.kf-tip-sub.orange { color: #c97a1e; }
-	.kf-tip-line { display: block; font-size: 20rpx; line-height: 1.7; color: $gf-ink-2; }
+	.kf-tip-line { display: block; font-size: var(--fs-caption); line-height: 1.7; color: $gf-ink-2; }
 
 	/* 操作条 */
 	.action-bar { flex-shrink: 0; display: flex; gap: 14rpx; align-items: center; padding: 16rpx 28rpx; }
@@ -583,13 +660,13 @@
 		flex: 1; display: flex; align-items: center; gap: 10rpx; height: 72rpx;
 		background: $gf-card; border: 1rpx solid $gf-line-soft; border-radius: 10rpx; padding: 0 18rpx;
 	}
-	.search-ico { font-size: 24rpx; }
-	.search-input { flex: 1; font-size: 25rpx; color: $gf-ink; }
+	.search-ico { font-size: var(--fs-subtitle); }
+	.search-input { flex: 1; font-size: calc(var(--fs-body) - 2rpx); color: $gf-ink; }
 	.ph { color: $gf-ink-3; }
 	.action-icons { display: flex; gap: 8rpx; }
 	.act-btn {
 		width: 64rpx; height: 64rpx; line-height: 64rpx; text-align: center;
-		font-size: 24rpx; color: $gf-ink-2; border: 1rpx solid $gf-line;
+		font-size: var(--fs-subtitle); color: $gf-ink-2; border: 1rpx solid $gf-line;
 		border-radius: 10rpx; background: $gf-card;
 	}
 	.act-btn.on { color: #fdf6e6; background: $gf-cinnabar; border-color: $gf-gold; }
@@ -600,23 +677,23 @@
 	.c-avatar {
 		flex-shrink: 0; width: 76rpx; height: 76rpx; border-radius: 12rpx;
 		display: flex; align-items: center; justify-content: center;
-		color: #fdf6e6; font-size: 24rpx; font-weight: 700;
+		color: #fdf6e6; font-size: var(--fs-subtitle); font-weight: 700;
 		overflow: hidden;
 	}
 	.c-avatar-img { width: 100%; height: 100%; display: block; }
 	.c-mid { flex: 1; min-width: 0; }
 	.c-name-row { display: flex; align-items: center; gap: 12rpx; }
-	.c-name { flex: 1; min-width: 0; font-size: 27rpx; font-weight: 600; color: $gf-ink; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.c-name { flex: 1; min-width: 0; font-size: var(--fs-body); font-weight: 600; color: $gf-ink; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.c-name-remark { color: $gf-ink; }
-	.c-name-nick { margin-left: 6rpx; font-size: 22rpx; font-weight: 400; color: $gf-ink-3; }
+	.c-name-nick { margin-left: 6rpx; font-size: calc(var(--fs-caption) + 2rpx); font-weight: 400; color: $gf-ink-3; }
 	.c-unread {
 		flex-shrink: 0; min-width: 34rpx; height: 34rpx; line-height: 34rpx; text-align: center;
-		padding: 0 8rpx; font-size: 20rpx; color: #fdf6e6; background: $gf-cinnabar; border-radius: 999rpx;
+		padding: 0 8rpx; font-size: var(--fs-caption); color: #fdf6e6; background: $gf-cinnabar; border-radius: 999rpx;
 	}
-	.c-preview { display: block; margin-top: 8rpx; font-size: 22rpx; color: $gf-ink-3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.c-time { flex-shrink: 0; font-size: 19rpx; color: $gf-ink-3; }
+	.c-preview { display: block; margin-top: 8rpx; font-size: calc(var(--fs-caption) + 2rpx); color: $gf-ink-3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.c-time { flex-shrink: 0; font-size: calc(var(--fs-caption) - 1rpx); color: $gf-ink-3; }
 	.c-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10rpx; margin-top: 16rpx; }
-	.c-admin { margin-left: auto; font-size: 19rpx; color: $gf-ink-3; }
+	.c-admin { margin-left: auto; font-size: calc(var(--fs-caption) - 1rpx); color: $gf-ink-3; }
 
 	/* 备注弹窗 */
 	.gf-sheet { width: 84vw; }
@@ -631,7 +708,7 @@
 		border: 1rpx solid $gf-line; border-radius: 12rpx; overflow: hidden;
 		box-shadow: 0 8rpx 30rpx rgba(26, 24, 21, 0.18);
 	}
-	.ctx-item { padding: 22rpx 24rpx; font-size: 25rpx; color: $gf-ink; border-bottom: 1rpx solid $gf-line-soft; }
+	.ctx-item { padding: 22rpx 24rpx; font-size: calc(var(--fs-body) - 2rpx); color: $gf-ink; border-bottom: 1rpx solid $gf-line-soft; }
 	.ctx-item:last-child { border-bottom: none; }
 
 	/* 订单状态选择 */
@@ -647,8 +724,142 @@
 		background: rgba(58, 74, 82, 0.04); border: 1rpx solid $gf-line-soft; border-radius: 10rpx;
 	}
 	.global-top { display: flex; align-items: center; gap: 12rpx; }
-	.global-name { flex: 1; min-width: 0; font-size: 25rpx; font-weight: 600; color: $gf-ink; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.global-time { flex-shrink: 0; font-size: 19rpx; color: $gf-ink-3; }
-	.global-preview { display: block; margin-top: 10rpx; font-size: 22rpx; line-height: 1.6; color: $gf-ink-2; word-break: break-all; }
-	.global-go { display: block; margin-top: 8rpx; font-size: 20rpx; color: $gf-cinnabar; text-align: right; }
+	.global-name { flex: 1; min-width: 0; font-size: calc(var(--fs-body) - 2rpx); font-weight: 600; color: $gf-ink; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.global-time { flex-shrink: 0; font-size: calc(var(--fs-caption) - 1rpx); color: $gf-ink-3; }
+	.global-preview { display: block; margin-top: 10rpx; font-size: calc(var(--fs-caption) + 2rpx); line-height: 1.6; color: $gf-ink-2; word-break: break-all; }
+	.global-go { display: block; margin-top: 8rpx; font-size: var(--fs-caption); color: $gf-cinnabar; text-align: right; }
+
+	/* ============================================================
+	 * 字体缩放：所有关键文字节点通过 --gf-font-scale CSS 变量统一缩放
+	 * 根容器 <view class="page gf-page"> 通过 :style 注入 --gf-font-scale
+	 * uni-app 编译 rpx → px/vw 后 calc 正常工作
+	 * ============================================================ */
+	.page.gf-page {
+		.gf-title { font-size: calc(40rpx * var(--gf-font-scale, 1)); }
+		.gf-subtitle { font-size: calc(19rpx * var(--gf-font-scale, 1)); }
+		.gf-tag { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+		.gf-state-text { font-size: calc(25rpx * var(--gf-font-scale, 1)); }
+
+		/* 运营公告 */
+		.kf-tip-title { font-size: calc(26rpx * var(--gf-font-scale, 1)); }
+		.kf-tip-summary { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+		.kf-tip-sub { font-size: calc(22rpx * var(--gf-font-scale, 1)); }
+		.kf-tip-line { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+		.kf-tip-arrow { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+
+		/* 操作条 */
+		.search-ico { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
+		.search-input { font-size: calc(25rpx * var(--gf-font-scale, 1)); }
+		.act-btn { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
+
+		/* 客户卡片 */
+		.c-avatar { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
+		.c-name { font-size: calc(27rpx * var(--gf-font-scale, 1)); }
+		.c-name-nick { font-size: calc(22rpx * var(--gf-font-scale, 1)); }
+		.c-unread { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+		.c-preview { font-size: calc(22rpx * var(--gf-font-scale, 1)); }
+		.c-time { font-size: calc(19rpx * var(--gf-font-scale, 1)); }
+		.c-admin { font-size: calc(19rpx * var(--gf-font-scale, 1)); }
+
+		/* 更多菜单 */
+		.more-menu-hd { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
+		.more-item-ico { font-size: calc(24rpx * var(--gf-font-scale, 1)); }
+		.more-item-t { font-size: calc(27rpx * var(--gf-font-scale, 1)); }
+		.more-item-d { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+		.more-item-go { font-size: calc(38rpx * var(--gf-font-scale, 1)); }
+
+		/* 长按菜单 */
+		.ctx-item { font-size: calc(25rpx * var(--gf-font-scale, 1)); }
+
+		/* 全局搜索结果 */
+		.global-name { font-size: calc(25rpx * var(--gf-font-scale, 1)); }
+		.global-time { font-size: calc(19rpx * var(--gf-font-scale, 1)); }
+		.global-preview { font-size: calc(22rpx * var(--gf-font-scale, 1)); }
+		.global-go { font-size: calc(20rpx * var(--gf-font-scale, 1)); }
+	}
+
+	/* ---------- 字体设置弹窗 ---------- */
+	.font-scale-bd { padding-top: 32rpx; }
+	.fs-preview {
+		background: rgba(253, 246, 230, 0.7);
+		border: 1rpx solid $gf-line-soft;
+		border-radius: 14rpx;
+		padding: 24rpx 26rpx;
+		margin-bottom: 32rpx;
+		display: flex;
+		flex-direction: column;
+		gap: 10rpx;
+	}
+	.fs-preview-name {
+		font-weight: 700;
+		color: $gf-ink;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	}
+	.fs-preview-msg { color: $gf-ink-2; line-height: 1.6; }
+	.fs-preview-time { color: $gf-ink-3; letter-spacing: 1rpx; }
+
+	.fs-slider {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		position: relative;
+		padding: 0 8rpx;
+	}
+	.fs-slider::before {
+		/* 横向连接线 */
+		content: '';
+		position: absolute;
+		left: 40rpx;
+		right: 40rpx;
+		top: 34rpx;
+		height: 2rpx;
+		background: $gf-line;
+		z-index: 0;
+	}
+	.fs-dot {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12rpx;
+		position: relative;
+		z-index: 1;
+		cursor: pointer;
+	}
+	.fs-circle {
+		width: 68rpx;
+		height: 68rpx;
+		border-radius: 50%;
+		border: 2rpx solid $gf-line;
+		background: #fffdf7;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		font-weight: 700;
+		color: $gf-ink-3;
+		transition: all 0.18s ease;
+	}
+	.fs-dot.on .fs-circle {
+		background: $gf-cinnabar;
+		border-color: $gf-cinnabar;
+		color: #fffdf7;
+		box-shadow: 0 6rpx 18rpx rgba(178, 58, 46, 0.3);
+		transform: scale(1.08);
+	}
+	.fs-dot-label {
+		font-size: var(--fs-caption);
+		color: $gf-ink-3;
+		letter-spacing: 1rpx;
+	}
+	.fs-dot.on .fs-dot-label {
+		color: $gf-cinnabar;
+		font-weight: 700;
+	}
+	.fs-reset {
+		text-align: center;
+		padding: 24rpx 0 8rpx;
+		font-size: calc(var(--fs-caption) + 2rpx);
+		color: $gf-ink-3;
+		letter-spacing: 1rpx;
+	}
 </style>

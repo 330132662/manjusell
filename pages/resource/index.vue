@@ -1,4 +1,5 @@
-<template>
+﻿<template>
+	<page-shell>
   <view class="resource-page" :style="capsuleSafeStyle">
 		<watermark-overlay />
     <!-- 顶部导航栏 -->
@@ -242,6 +243,7 @@
       <text class="ai-btn-text">AI生成</text>
     </view>
   </view>
+	</page-shell>
 </template>
 
 <script setup>

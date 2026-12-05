@@ -1,4 +1,5 @@
 <template>
+	<page-shell>
 	<view class="page gf-page" :style="capsuleSafeStyle">
 		<watermark-overlay />
 		<!-- ===== 头图：身份 / 成长 ===== -->
@@ -175,6 +176,16 @@
 					</view>
 				</view>
 
+				<!-- 适老化：字体大小 -->
+				<view class="gf-li" @click="go('/pages/a11y-setting/index')">
+					<view class="gf-li-ico gold">字</view>
+					<view class="gf-li-main">
+						<text class="gf-li-t">字体大小</text>
+						<text class="gf-li-d">当前档位 · {{ a11yLabel() }}</text>
+					</view>
+					<text class="gf-li-go">›</text>
+				</view>
+
 				<view class="logout" @click="logout">退出登录</view>
 				<text class="gf-hint gf-hint-c" @longpress="demoMenu">鼎耀传媒 · 主播工作台 V1.6</text>
 			</view>
@@ -182,6 +193,7 @@
 
 		<gf-tabbar active="mine" />
 	</view>
+	</page-shell>
 </template>
 
 <script>
