@@ -88,6 +88,37 @@
 		</view>
 
 		<!-- 运营公告栏（默认收起，点击展开） -->
+		<!-- 列表操作弹层: 全局搜索 / 全部已读 / 刷新 -->
+		<view v-if="actionSheetVisible" class="more-mask" @click="actionSheetVisible = false">
+			<view class="more-menu" @click.stop>
+				<view class="more-menu-hd">列表操作</view>
+				<view class="more-item" @click="onListAction('search')">
+					<view class="more-item-ico red">搜</view>
+					<view class="more-item-main">
+						<text class="more-item-t">全局搜索</text>
+						<text class="more-item-d">跨全部客户搜索消息正文</text>
+					</view>
+					<text class="more-item-go">›</text>
+				</view>
+				<view class="more-item" @click="onListAction('readAll')">
+					<view class="more-item-ico gold">读</view>
+					<view class="more-item-main">
+						<text class="more-item-t">全部标记已读</text>
+						<text class="more-item-d">清空所有会话的红点</text>
+					</view>
+					<text class="more-item-go">›</text>
+				</view>
+				<view class="more-item" @click="onListAction('reload')">
+					<view class="more-item-ico ink">刷</view>
+					<view class="more-item-main">
+						<text class="more-item-t">刷新会话列表</text>
+						<text class="more-item-d">重新拉取最新客户与消息</text>
+					</view>
+					<text class="more-item-go">›</text>
+				</view>
+			</view>
+		</view>
+
 		<view class="kf-tip" :class="{ expanded: tipExpanded }">
 			<view class="kf-tip-head" @click="toggleTip">
 				<text class="kf-tip-icon">🌙</text>
@@ -114,10 +145,9 @@
 				<input class="search-input" v-model="nicknameKeyword" placeholder="搜索昵称 / ID" placeholder-class="ph" />
 			</view>
 			<view class="action-icons">
-				<view class="act-btn" @click="openGlobalSearch">搜</view>
+				<!-- 通知状态常驻; 搜索/全部已读/刷新收进「操作」弹层 -->
 				<view class="act-btn" :class="{ on: notifyOn }" @click="toggleDesktopNotify">铃</view>
-				<view class="act-btn" @click="readAll">读</view>
-				<view class="act-btn" @click="reload">刷</view>
+				<view class="act-btn" @click="toggleActionSheet">操</view>
 			</view>
 		</view>
 
@@ -291,6 +321,7 @@
 				refreshing: false,
 				nicknameKeyword: '',
 				moreVisible: false,
+				actionSheetVisible: false,
 				isCurrentService: true,
 				tipExpanded: false,
 				notifyOn: false,
@@ -502,7 +533,19 @@
 			},
 			/** 标题栏下拉 */
 			toggleMore() {
+				this.actionSheetVisible = false
 				this.moreVisible = !this.moreVisible
+			},
+			/** 列表操作弹层: 只做分发, 逻辑复用原有方法 */
+			toggleActionSheet() {
+				this.moreVisible = false
+				this.actionSheetVisible = !this.actionSheetVisible
+			},
+			onListAction(key) {
+				this.actionSheetVisible = false
+				if (key === 'search') this.openGlobalSearch()
+				else if (key === 'readAll') this.readAll()
+				else if (key === 'reload') this.reload()
 			},
 			/** 客服其他页面：会话列表（当前页） */
 			goServicePage() {

@@ -242,6 +242,17 @@ export function getCaptcha() {
   return get('/common/basetool/getCaptcha', { type: 'image' })
 }
 
+// 登录来源标识: 写入后台登录日志 platform 字段(vue/miniapp/android)
+// 小程序与 H5 调试都归 miniapp; App(含 Android)归 android
+function currentLoginPlatform() {
+  // #ifdef APP-PLUS
+  return 'android'
+  // #endif
+  // #ifndef APP-PLUS
+  return 'miniapp'
+  // #endif
+}
+
 // 主播账号登录(用户名密码 + 图形验证码)
 export function anchorLogin({ username, password, captcha, codeid }) {
   if (USE_LIVE_API_MOCK) {
@@ -256,7 +267,8 @@ export function anchorLogin({ username, password, captcha, codeid }) {
     // 与 web 后台登录一致：明文密码先做客户端 MD5，后端再按 salt 二次加密比对
     password: md5(password),
     captcha,
-    codeid
+    codeid,
+    platform: currentLoginPlatform()
   }).then((data) => {
     // 登录返回的是 AES 加密的 token，入库前先解密（对齐 web 的 setToken(Decrypt(token))）
     try {

@@ -12,17 +12,17 @@
 			<view class="ch-mid">
 				<view class="ch-name-row">
 					<text class="ch-name">{{ displayName }}</text>
+					<text v-if="claimIsPublic" class="ch-claim-tag gray">未认领</text>
+					<text v-else-if="claimIsOwner" class="ch-claim-tag green">我服务中</text>
+					<text v-else class="ch-claim-tag blue">{{ claimOwnerName }} 服务中</text>
 					<text v-if="!autoReply" class="ch-off-tag">自动回复已关</text>
 				</view>
 				<text class="ch-id">ID {{ shortId }}</text>
 			</view>
 			<view class="ch-acts">
-				<view class="ch-act" @click="openRemark">备</view>
-				<!-- <view class="ch-act" @click="openOrders">单</view> -->
-				<view class="ch-act" @click="openExtVideos">片</view>
-				<view class="ch-act" @click="openProfile">析</view>
-				<!-- <view class="ch-act" @click="handleManualSync">同</view> -->
-				<!-- <view class="ch-act" @click="openTakeover">接</view> -->
+				<!-- 客户资料 / 会话操作 两个弹层入口; 备注入口在下方客户状态栏 -->
+				<view class="ch-act" @click="openCustomerSheet">资</view>
+				<view class="ch-act" @click="openSessionSheet">操</view>
 			</view>
 		</view>
 
@@ -147,8 +147,12 @@
 						<view v-else class="msg-text" v-html="renderText(m)"></view>
 					</view>
 
-					<text class="msg-meta">{{ m.admin_name || (m.direction == 2 ? '客服' : '访客') }} · {{ shortTime(m.send_time || m.created_at) }}</text>
-					<text v-if="m.recalled" class="msg-recalled">已撤回</text>
+					<view class="msg-foot">
+						<text class="msg-meta">{{ m.admin_name || (m.direction == 2 ? '客服' : '访客') }} · {{ shortTime(m.send_time || m.created_at) }}</text>
+						<text v-if="m.recalled" class="msg-recalled">已撤回</text>
+						<!-- 消息动作统一入口: 引用 / 标未读 / 撤回 / 注入知识库 / 复制 -->
+						<text class="msg-more" @click.stop="onMsgLongPress(m)">···</text>
+					</view>
 				</view>
 			</view>
 		</scroll-view>
@@ -166,27 +170,24 @@
 			</view>
 			<!-- 认领状态条：未认领引导认领；我服务中可放回公海；他人服务中可申请转接 -->
 			<view v-if="claimIsPublic" class="claim-bar">
-				<text class="claim-tip">会话尚未认领，认领后才能回复客户</text>
-				<text class="claim-btn primary" @click="claimSession">{{ claimLoading ? '认领中…' : '认领' }}</text>
+				<text class="claim-tip">会话尚未认领，点右上角「操 → 认领会话」后即可回复</text>
+				<text class="claim-btn primary" @click="openSessionSheet">会话操作</text>
 			</view>
 			<view v-else-if="claimIsOwner" class="claim-bar">
 				<text class="claim-tip">当前会话由你服务</text>
 				<text class="claim-btn danger" @click="releaseSession">{{ releaseLoading ? '处理中…' : '放回公海' }}</text>
 			</view>
 			<view v-else class="claim-bar">
-				<text class="claim-tip">当前服务人员：{{ claimOwnerName }}，你暂时不能回复</text>
-				<text class="claim-btn primary" @click="applyTransfer">{{ transferApplying ? '申请中…' : '申请转接' }}</text>
+				<text class="claim-tip">当前服务人员：{{ claimOwnerName }}；点「操 → 申请转接」可接手</text>
+				<text class="claim-btn primary" @click="openSessionSheet">会话操作</text>
 			</view>
 
-			<!-- 工具栏 -->
+			<!-- 工具栏: 高频常驻, 低频卡片消息收进「更多」 -->
 			<view class="tool-row" :class="{ locked: !canSend }">
 				<view class="tool-btn" @click="chooseFile">文件</view>
-				<view class="tool-btn" @click="openLinkModal">链接</view>
-				<view class="tool-btn" @click="openMenuModal">菜单</view>
-				<view class="tool-btn" @click="openMiniModal">小程序</view>
-				<view class="tool-btn" @click="openLocationModal">位置</view>
 				<view class="tool-btn" @click="openQuickPanel">快捷</view>
 				<view class="tool-btn" @click="emojiVisible = !emojiVisible">表情</view>
+				<view class="tool-btn" @click="openSendSheet">更多</view>
 			</view>
 			<!-- 表情面板 -->
 			<scroll-view v-if="emojiVisible" scroll-y class="emoji-panel">
@@ -367,6 +368,78 @@
 		</view>
 
 		<!-- 消息长按菜单 -->
+		<!-- 客户资料弹层: 订单 / 客户分析 / 外部视频, 角标保留在菜单项上 -->
+		<view v-if="customerSheetVisible" class="kf-sheet-mask" @click="customerSheetVisible = false">
+			<view class="kf-sheet-menu" @click.stop>
+				<view class="kf-sheet-hd">客户资料</view>
+				<view class="kf-sheet-item" @click="onCustomerAction('order')">
+					<text class="kf-sheet-ico">单</text><text class="kf-sheet-t">订单信息</text>
+					<text v-if="orderCount" class="kf-sheet-badge">{{ orderCount }}</text>
+					<text class="kf-sheet-go">›</text>
+				</view>
+				<view class="kf-sheet-item" @click="onCustomerAction('profile')">
+					<text class="kf-sheet-ico gold">析</text><text class="kf-sheet-t">客户分析</text>
+					<text v-if="profile && profile.has_analysis" class="kf-sheet-dot">● 已分析</text>
+					<text class="kf-sheet-go">›</text>
+				</view>
+				<view class="kf-sheet-item" @click="onCustomerAction('video')">
+					<text class="kf-sheet-ico ink">片</text><text class="kf-sheet-t">外部视频</text>
+					<text v-if="extVideos.length" class="kf-sheet-badge">{{ extVideos.length }}</text>
+					<text class="kf-sheet-go">›</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 会话操作弹层: 认领 / 放回公海 / 申请转接 / 拉取 / 转人工 / 刷新 -->
+		<view v-if="sessionSheetVisible" class="kf-sheet-mask" @click="sessionSheetVisible = false">
+			<view class="kf-sheet-menu" @click.stop>
+				<view class="kf-sheet-hd">会话操作</view>
+				<view v-if="claimIsPublic" class="kf-sheet-item" :class="{ disabled: claimLoading }" @click="onSessionAction('claim')">
+					<text class="kf-sheet-ico red">认</text><text class="kf-sheet-t">{{ claimLoading ? '认领中…' : '认领会话' }}</text>
+					<text class="kf-sheet-go">›</text>
+				</view>
+				<view v-else-if="claimIsOwner" class="kf-sheet-item" :class="{ disabled: releaseLoading }" @click="onSessionAction('release')">
+					<text class="kf-sheet-ico ink">放</text><text class="kf-sheet-t">{{ releaseLoading ? '处理中…' : '放回公海' }}</text>
+					<text class="kf-sheet-go">›</text>
+				</view>
+				<view v-else class="kf-sheet-item" :class="{ disabled: transferApplying }" @click="onSessionAction('transfer')">
+					<text class="kf-sheet-ico red">转</text><text class="kf-sheet-t">{{ transferApplying ? '申请中…' : '申请转接' }}</text>
+					<text class="kf-sheet-go">›</text>
+				</view>
+				<view class="kf-sheet-item" :class="{ disabled: manualSyncing }" @click="onSessionAction('sync')">
+					<text class="kf-sheet-ico gold">同</text><text class="kf-sheet-t">{{ manualSyncing ? '拉取中…' : '手动拉取消息' }}</text>
+					<text class="kf-sheet-go">›</text>
+				</view>
+				<view class="kf-sheet-item" :class="{ disabled: !sendTargetKfid }" @click="onSessionAction('takeover')">
+					<text class="kf-sheet-ico ink">接</text><text class="kf-sheet-t">接入（转人工）</text>
+					<text class="kf-sheet-go">›</text>
+				</view>
+				<view class="kf-sheet-item" @click="onSessionAction('refresh')">
+					<text class="kf-sheet-ico">刷</text><text class="kf-sheet-t">刷新当前会话</text>
+					<text class="kf-sheet-go">›</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 发送更多弹层: 低频卡片消息 -->
+		<view v-if="sendSheetVisible" class="kf-sheet-mask" @click="sendSheetVisible = false">
+			<view class="kf-sheet-menu" @click.stop>
+				<view class="kf-sheet-hd">发送更多</view>
+				<view class="kf-sheet-item" :class="{ disabled: !sendTargetKfid }" @click="onSendAction('link')">
+					<text class="kf-sheet-ico">链</text><text class="kf-sheet-t">图文链接卡片</text><text class="kf-sheet-go">›</text>
+				</view>
+				<view class="kf-sheet-item" :class="{ disabled: !sendTargetKfid }" @click="onSendAction('menu')">
+					<text class="kf-sheet-ico gold">单</text><text class="kf-sheet-t">菜单消息</text><text class="kf-sheet-go">›</text>
+				</view>
+				<view class="kf-sheet-item" :class="{ disabled: !sendTargetKfid }" @click="onSendAction('miniprogram')">
+					<text class="kf-sheet-ico ink">小</text><text class="kf-sheet-t">小程序卡片</text><text class="kf-sheet-go">›</text>
+				</view>
+				<view class="kf-sheet-item" :class="{ disabled: !sendTargetKfid }" @click="onSendAction('location')">
+					<text class="kf-sheet-ico red">位</text><text class="kf-sheet-t">地理位置卡片</text><text class="kf-sheet-go">›</text>
+				</view>
+			</view>
+		</view>
+
 		<view v-if="msgMenuVisible" class="ctx-mask" @click="msgMenuVisible = false">
 			<view class="ctx-menu" @click.stop>
 				<view v-if="msgMenuCanQuote" class="ctx-item" @click="quoteMsg">引用回复</view>
@@ -499,6 +572,7 @@
 				scrollAnchor: '',
 				timer: null,
 				// 弹层
+				customerSheetVisible: false, sessionSheetVisible: false, sendSheetVisible: false,
 				orderVisible: false, orderLoading: false, orderData: {},
 				profileVisible: false, profileLoading: false, profile: {},
 				takeoverVisible: false, servicers: [], selectedServicer: '',
@@ -606,6 +680,10 @@
 			claimOwnerName() {
 				const c = this.currentClaim
 				return String((c && c.claim_owner_admin_name) || '')
+			},
+			orderCount() {
+				const items = (this.orderData && this.orderData.items) || []
+				return items.length
 			},
 			canSend() { return this.claimIsOwner },
 			incomingRemain() { return this.transferRemainOf(this.incomingTransfer) },
@@ -760,6 +838,34 @@
 				this.$nextTick(() => this.scrollToBottom())
 			},
 
+			// ===== 按钮收纳: 弹层只做分发, 业务逻辑复用原有方法 =====
+			openCustomerSheet() { this.customerSheetVisible = true },
+			openSessionSheet() { this.sessionSheetVisible = true },
+			openSendSheet() { if (this.ensureCanSend()) this.sendSheetVisible = true },
+			onCustomerAction(key) {
+				this.customerSheetVisible = false
+				if (key === 'order') this.openOrders()
+				else if (key === 'profile') this.openProfile()
+				else if (key === 'video') this.openExtVideos()
+			},
+			onSessionAction(key) {
+				this.sessionSheetVisible = false
+				if (key === 'claim') this.claimSession()
+				else if (key === 'release') this.releaseSession()
+				else if (key === 'transfer') this.applyTransfer()
+				else if (key === 'sync') this.handleManualSync()
+				else if (key === 'takeover') { if (this.sendTargetKfid) this.openTakeover() }
+				else if (key === 'refresh') this.loadMessages(true)
+			},
+			onSendAction(key) {
+				this.sendSheetVisible = false
+				if (!this.ensureCanSend() || !this.sendTargetKfid) return
+				if (key === 'link') this.openLinkModal()
+				else if (key === 'menu') this.openMenuModal()
+				else if (key === 'miniprogram') this.openMiniModal()
+				else if (key === 'location') this.openLocationModal()
+			},
+
 			// ===== 认领 / 公海 / 转接申请 =====
 			/** 后端 expire_at 是 DATETIME 本地时间，按本地时区解析成剩余秒数 */
 			transferRemainOf(t) {
@@ -785,8 +891,8 @@
 				if (this.claimIsOwner) return true
 				uni.showToast({
 					title: this.claimIsPublic
-						? '会话未认领，请先点「认领」'
-						: '当前由 ' + (this.claimOwnerName || '其他管理员') + ' 服务，如需接手请点「申请转接」',
+						? '会话未认领，请在「会话操作」里认领'
+						: '当前由 ' + (this.claimOwnerName || '其他管理员') + ' 服务，请在「会话操作」里申请转接',
 					icon: 'none'
 				})
 				return false
@@ -1715,4 +1821,51 @@
 	.claim-btn.danger { color: #c0463a; border-color: rgba(192, 70, 58, 0.5); background: rgba(192, 70, 58, 0.06); }
 	.tool-row.locked { opacity: 0.45; }
 	.msg-input.locked { color: $gf-ink-3; background: rgba(58, 74, 82, 0.02); }
+
+	/* ===== 按钮收纳: 头部状态标签 / 消息更多入口 / 弹层菜单 ===== */
+	.ch-claim-tag {
+		flex-shrink: 0; font-size: calc(var(--fs-caption) - 2rpx); padding: 2rpx 8rpx; border-radius: 6rpx;
+		&.gray { color: $gf-ink-3; border: 1rpx solid $gf-line; }
+		&.green { color: #3f7a58; border: 1rpx solid rgba(63, 122, 88, 0.4); background: rgba(63, 122, 88, 0.06); }
+		&.blue { color: $gf-indigo; border: 1rpx solid rgba(58, 74, 82, 0.4); background: rgba(58, 74, 82, 0.06); }
+	}
+	.msg-foot { display: flex; align-items: center; gap: 12rpx; margin-top: 8rpx; }
+	.msg-foot .msg-meta { margin-top: 0; }
+	.msg-foot .msg-recalled { margin-top: 0; }
+	.msg-more {
+		flex-shrink: 0; font-size: calc(var(--fs-subtitle) + 4rpx); line-height: 1; letter-spacing: 2rpx;
+		color: $gf-ink-3; padding: 0 6rpx;
+		&:active { color: $gf-cinnabar; }
+	}
+	.kf-sheet-mask { position: fixed; inset: 0; z-index: 95; }
+	.kf-sheet-menu {
+		position: fixed; right: 20rpx; top: calc(var(--gf-capsule-safe, 96rpx) + 96rpx);
+		width: 460rpx; padding: 8rpx 0; overflow: hidden;
+		background: $gf-card; border: 1rpx solid $gf-line; border-radius: 14rpx;
+		box-shadow: 0 12rpx 36rpx rgba(26, 24, 21, 0.16);
+	}
+	.kf-sheet-hd {
+		padding: 14rpx 24rpx 10rpx; font-size: var(--fs-subtitle); font-weight: 700; color: $gf-ink;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif; letter-spacing: 2rpx;
+	}
+	.kf-sheet-item {
+		display: flex; align-items: center; gap: 14rpx; padding: 18rpx 24rpx;
+		&:active { background: rgba(201, 162, 75, 0.08); }
+		&.disabled { opacity: 0.45; }
+	}
+	.kf-sheet-ico {
+		flex-shrink: 0; width: 48rpx; height: 48rpx; line-height: 44rpx; text-align: center; border-radius: 8rpx;
+		font-size: var(--fs-subtitle); font-weight: 700; color: $gf-cinnabar;
+		border: 2rpx solid $gf-cinnabar; background: rgba(178, 58, 46, 0.06);
+		&.gold { color: #8a6a1f; border-color: $gf-gold; background: rgba(201, 162, 75, 0.1); }
+		&.ink { color: $gf-indigo; border-color: $gf-indigo; background: rgba(58, 74, 82, 0.06); }
+		&.red { color: $gf-cinnabar; }
+	}
+	.kf-sheet-t { flex: 1; min-width: 0; font-size: calc(var(--fs-body) - 2rpx); color: $gf-ink; }
+	.kf-sheet-badge {
+		flex-shrink: 0; min-width: 32rpx; padding: 0 8rpx; text-align: center;
+		font-size: var(--fs-caption); color: $gf-paper; background: $gf-cinnabar; border-radius: 999rpx;
+	}
+	.kf-sheet-dot { flex-shrink: 0; font-size: var(--fs-caption); color: #3f7a58; }
+	.kf-sheet-go { flex-shrink: 0; font-size: var(--fs-subtitle); color: $gf-ink-3; }
 </style>

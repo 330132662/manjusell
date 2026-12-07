@@ -3,7 +3,7 @@
 
 	export default {
 		onLaunch: function() {
-			console.log('鼎耀服务平台启动成功')
+			console.log('鼎耀服务平台uni启动成功')
 			// 冷启动兜底：未登录直达需登录页时跳未登录页
 			guardCurrentPage()
 			this.setupUpdateManager()
@@ -49,7 +49,7 @@
 	@import '@/styles/guofeng.scss';
 	/* 适老化 5 档位根容器类：必须在 guofeng 之后，用更高权重覆盖字号/热区 */
 	@import '@/styles/a11y.scss';
-	
+
 	/* 全局基础样式 */
 	page {
 		background-color: $color-bg-surface;
@@ -58,7 +58,7 @@
 		color: $color-text-primary;
 		line-height: $leading-normal;
 	}
-	
+
 	/* 禁用原生导航栏(使用自定义导航) */
 	uni-page-head {
 		display: none;
@@ -81,12 +81,12 @@
 		padding-top: var(--gf-capsule-safe, calc(52px + env(safe-area-inset-top))) !important;
 	}
 	/* #endif */
-	
+
 	/* 全局容器 */
 	.container {
 		padding: $spacing-lg;
 	}
-	
+
 	/* 渐变文字全局样式 */
 	.gradient-text {
 		background: $gradient-primary;
@@ -94,7 +94,7 @@
 		-webkit-text-fill-color: transparent;
 		background-clip: text;
 	}
-	
+
 	/* 玻璃态卡片全局样式 */
 	.glass-card {
 		background: $glass-bg;
@@ -103,7 +103,7 @@
 		border: 1px solid $glass-border;
 		border-radius: $radius-lg;
 	}
-	
+
 	/* 悬浮光晕效果 */
 	.glow-hover {
 		transition: box-shadow 0.3s ease, transform 0.3s ease;
@@ -112,7 +112,7 @@
 			transform: translateY(-2px);
 		}
 	}
-	
+
 	/* 主按钮样式 */
 	.btn-primary {
 		background: $gradient-primary;
@@ -130,7 +130,7 @@
 			transform: translateY(-1px);
 		}
 	}
-	
+
 	/* 次按钮样式 */
 	.btn-secondary {
 		border: 1px solid $color-border;
@@ -149,7 +149,7 @@
 			border-color: $color-primary;
 		}
 	}
-	
+
 	/* Badge徽章 */
 	.badge {
 		display: inline-flex;
@@ -161,7 +161,7 @@
 		background: $gradient-accent;
 		color: $color-primary;
 	}
-	
+
 	/* 隐藏滚动条 */
 	.no-scrollbar::-webkit-scrollbar {
 		display: none;
@@ -172,14 +172,14 @@
 		-ms-overflow-style: none;
 		scrollbar-width: none;
 	}
-	
+
 	/* 文字截断 */
 	.text-truncate {
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	
+
 	/* 多行截断 */
 	.text-clamp-2 {
 		overflow: hidden;
