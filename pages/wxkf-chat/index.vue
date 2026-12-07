@@ -40,6 +40,23 @@
 			</view>
 		</view>
 
+		<!-- 转接申请提醒：常驻横幅，不弹窗、不挡输入框；60 秒不处理默认拒绝 -->
+		<view v-if="incomingTransfer && incomingRemain > 0" class="transfer-banner">
+			<text class="tb-ico">🔁</text>
+			<view class="tb-main">
+				<text class="tb-title">{{ incomingTransfer.to_admin_name || '管理员' }} 申请接手会话</text>
+				<text class="tb-sub">{{ incomingTargetName }} · 剩余 {{ incomingRemain }} 秒，超时自动拒绝 · 不影响继续回复</text>
+			</view>
+			<view class="tb-acts">
+				<text class="tb-btn primary" @click="handleTransfer('approve')">{{ transferHandlingId ? '…' : '同意' }}</text>
+				<text class="tb-btn" @click="handleTransfer('reject')">拒绝</text>
+			</view>
+		</view>
+		<view v-else-if="myTransferStatusText" class="transfer-banner mine">
+			<text class="tb-ico">⏳</text>
+			<view class="tb-main"><text class="tb-title">{{ myTransferStatusText }}</text></view>
+		</view>
+
 		<!-- 会话切换条 -->
 		<scroll-view scroll-x class="session-bar" v-if="sessions.length > 1">
 			<view class="sess-chip" :class="{ on: activeKey === ALL_KEY }" @click="switchSession(ALL_KEY)">全部会话</view>
@@ -147,8 +164,22 @@
 					<text class="outbox-x" @click="removeTask(task)">✕</text>
 				</view>
 			</view>
+			<!-- 认领状态条：未认领引导认领；我服务中可放回公海；他人服务中可申请转接 -->
+			<view v-if="claimIsPublic" class="claim-bar">
+				<text class="claim-tip">会话尚未认领，认领后才能回复客户</text>
+				<text class="claim-btn primary" @click="claimSession">{{ claimLoading ? '认领中…' : '认领' }}</text>
+			</view>
+			<view v-else-if="claimIsOwner" class="claim-bar">
+				<text class="claim-tip">当前会话由你服务</text>
+				<text class="claim-btn danger" @click="releaseSession">{{ releaseLoading ? '处理中…' : '放回公海' }}</text>
+			</view>
+			<view v-else class="claim-bar">
+				<text class="claim-tip">当前服务人员：{{ claimOwnerName }}，你暂时不能回复</text>
+				<text class="claim-btn primary" @click="applyTransfer">{{ transferApplying ? '申请中…' : '申请转接' }}</text>
+			</view>
+
 			<!-- 工具栏 -->
-			<view class="tool-row">
+			<view class="tool-row" :class="{ locked: !canSend }">
 				<view class="tool-btn" @click="chooseFile">文件</view>
 				<view class="tool-btn" @click="openLinkModal">链接</view>
 				<view class="tool-btn" @click="openMenuModal">菜单</view>
@@ -178,8 +209,10 @@
 			</view>
 			<!-- 输入框 -->
 			<view class="input-row">
-				<textarea class="msg-input" v-model="inputText" placeholder="输入消息…" placeholder-class="ph" :auto-height="true" />
-				<view class="send-btn" :class="{ disabled: sending || !inputText.trim() }" @click="sendText">发送</view>
+				<textarea class="msg-input" :class="{ locked: !canSend }" v-model="inputText"
+					:placeholder="claimIsPublic ? '会话未认领，请先点「认领」' : (claimIsOwner ? '输入消息…' : '当前由 ' + claimOwnerName + ' 服务，如需接手请点「申请转接」')"
+					placeholder-class="ph" :auto-height="true" :disabled="!canSend" />
+				<view class="send-btn" :class="{ disabled: !canSend || sending || !inputText.trim() }" @click="sendText">发送</view>
 			</view>
 		</view>
 
@@ -339,6 +372,7 @@
 				<view v-if="msgMenuCanQuote" class="ctx-item" @click="quoteMsg">引用回复</view>
 				<view v-if="msgMenuCanRecall" class="ctx-item" @click="recallMsg">撤回</view>
 				<view v-if="msgMenuCanKb" class="ctx-item" @click="injectKb">注入知识库</view>
+				<view v-if="msgMenuCanUnread" class="ctx-item" @click="markUnread(msgMenuMsg)">标未读</view>
 				<view class="ctx-item" @click="copyText(msgMenuText)">复制文本</view>
 			</view>
 		</view>
@@ -414,7 +448,8 @@
 		readSession, takeoverSession, getServicerList, getSessionOrders, manualSync,
 		getQuickReplyList, sendQuickReply, getCustomerProfile, analyzeCustomerProfile, analyzeVoice, mediaGetUrl,
 		saveKnowledge, setAutoReply, setCustomerRemark,
-		getCustomerVideos, getVideoAnalysis, analyzeVideo
+		getCustomerVideos, getVideoAnalysis, analyzeVideo,
+		unreadSession, claimKfSession, releaseKfSession, applyKfTransfer, getKfTransferPending, handleKfTransfer
 	} from '@/api/wxkf'
 	import { authHeader } from '@/utils/request'
 	import { kfOrderStatusGfClass } from '@/utils/wxkf-order'
@@ -441,6 +476,20 @@
 				remarkSaving: false,
 				customers: [],
 				activeKey: ALL_KEY,
+				// 认领/公海/转接：以 session/list 下发的 claim_* 为准，前端只做禁用与引导
+				currentClaim: null,
+				myAdminId: 0,
+				myAdminName: '',
+				claimLoading: false,
+				releaseLoading: false,
+				transferApplying: false,
+				transferHandlingId: 0,
+				incomingTransfer: null,
+				myTransfer: null,
+				nowTick: Date.now(),
+				transferTimer: null,
+				// 手动标未读后抑制自动标已读，直到切换会话/发送消息/30 秒后
+				suppressAutoRead: false,
 				loading: false,
 				messages: [],
 				recallEnabled: false,
@@ -495,9 +544,18 @@
 				this.loadMessages(true)
 				this.loadCustomer(true)
 			}, 10000)
+			// 转接申请 60 秒窗口，5 秒轮询一次；只拉申请状态，不拉消息，不打断对话
+			this.loadClaimTransfer()
+			this.transferTimer = setInterval(() => {
+				this.nowTick = Date.now()
+				this.loadClaimTransfer()
+			}, 5000)
 		},
 		onUnload() {
 			if (this.timer) clearInterval(this.timer)
+			if (this.transferTimer) clearInterval(this.transferTimer)
+			this.timer = null
+			this.transferTimer = null
 			this.stopVoice()
 		},
 		computed: {
@@ -535,6 +593,39 @@
 					if (this.messages[i].open_kfid) return this.messages[i].open_kfid
 				}
 				return ''
+			},
+			// ---- 认领状态：服务端字段是权威，这里只负责界面表达 ----
+			claimIsPublic() {
+				const c = this.currentClaim
+				return !c || c.claim_status == 0 || !!c.claim_is_public
+			},
+			claimIsOwner() {
+				const c = this.currentClaim
+				return !!(c && c.claim_is_owner)
+			},
+			claimOwnerName() {
+				const c = this.currentClaim
+				return String((c && c.claim_owner_admin_name) || '')
+			},
+			canSend() { return this.claimIsOwner },
+			incomingRemain() { return this.transferRemainOf(this.incomingTransfer) },
+			myTransferRemain() { return this.transferRemainOf(this.myTransfer) },
+			incomingTargetName() {
+				const t = this.incomingTransfer
+				if (!t) return ''
+				const c = this.customers.find((x) => x.external_userid === t.external_userid)
+				return (c && (c.remark || c.nickname)) || t.external_userid || ''
+			},
+			myTransferStatusText() {
+				const t = this.myTransfer
+				if (!t) return ''
+				if (t.status === 0) return '已向 ' + (t.from_admin_name || '服务管理员') + ' 申请转接，等待处理（剩余 ' + this.myTransferRemain + ' 秒）'
+				if (t.status === 1) return '转接已同意，你现在是该会话的服务管理员'
+				return '转接申请已拒绝或超时，可重新申请'
+			},
+			msgMenuCanUnread() {
+				const m = this.msgMenuMsg
+				return !!(m && m.direction == 1 && !m.recalled && m.id)
 			},
 			filteredRaw() {
 				if (this.activeKey === ALL_KEY) return this.messages
@@ -635,8 +726,8 @@
 					this.messages = (res && res.items) || []
 					this.recallEnabled = !!(res && res.recall_enabled)
 					if (!silent) {
-						// 全局搜索跳转只定位高亮，不自动标记已读（与后台一致）
-						if (!this.highlightMsgId) {
+						// 全局搜索跳转 / 手动标未读后都不自动标已读，否则红点会被立刻清掉
+						if (!this.highlightMsgId && !this.suppressAutoRead) {
 							try { await readSession({ external_userid: this.externalUserId }) } catch (e) {}
 						}
 						this.$nextTick(() => {
@@ -665,7 +756,126 @@
 			switchSession(key) {
 				this.activeKey = key
 				this.contentKeyword = ''
+				this.suppressAutoRead = false
 				this.$nextTick(() => this.scrollToBottom())
+			},
+
+			// ===== 认领 / 公海 / 转接申请 =====
+			/** 后端 expire_at 是 DATETIME 本地时间，按本地时区解析成剩余秒数 */
+			transferRemainOf(t) {
+				if (!t || !t.expire_at) return 0
+				const ms = new Date(String(t.expire_at).replace(' ', 'T')).getTime()
+				return Number.isFinite(ms) ? Math.max(0, Math.ceil((ms - this.nowTick) / 1000)) : 0
+			},
+			/** 3-5 秒轮询：pending=我待处理的申请；my_request=我在当前会话发起的申请 */
+			async loadClaimTransfer() {
+				try {
+					const d = await getKfTransferPending({ external_userid: this.externalUserId })
+					if (!d) return
+					this.myAdminId = Number(d.admin_id || 0)
+					this.myAdminName = d.admin_name || ''
+					this.incomingTransfer = d.pending || null
+					this.myTransfer = d.my_request || null
+				} catch (e) {
+					// 请求层已提示；轮询静默重试，不打扰正在对话的管理员
+				}
+			},
+			/** 所有出站入口统一守卫（后端也有同一套校验，这里只拦住明显无效的操作） */
+			ensureCanSend() {
+				if (this.claimIsOwner) return true
+				uni.showToast({
+					title: this.claimIsPublic
+						? '会话未认领，请先点「认领」'
+						: '当前由 ' + (this.claimOwnerName || '其他管理员') + ' 服务，如需接手请点「申请转接」',
+					icon: 'none'
+				})
+				return false
+			},
+			claimSession() {
+				if (!this.claimIsPublic || this.claimLoading) return
+				uni.showModal({
+					title: '确认认领会话',
+					content: '认领后由你负责回复该客户，其他管理员将不能发送。确定认领吗？',
+					confirmText: '确认认领',
+					success: async (r) => {
+						if (!r.confirm) return
+						this.claimLoading = true
+						try {
+							await claimKfSession({ external_userid: this.externalUserId })
+							uni.showToast({ title: '认领成功，现在可以回复客户', icon: 'success' })
+						} catch (e) {
+							// 并发抢输：请求层已提示"会话已由 XX 认领"，立即刷新归属
+						} finally {
+							await this.loadCustomer(true)
+							await this.loadClaimTransfer()
+							this.claimLoading = false
+						}
+					}
+				})
+			},
+			releaseSession() {
+				if (!this.claimIsOwner || this.releaseLoading) return
+				uni.showModal({
+					title: '放回公海',
+					content: '放回后你将失去该会话的回复权限，任何管理员都可以重新认领。确定放回吗？',
+					confirmText: '确认放回',
+					success: async (r) => {
+						if (!r.confirm) return
+						this.releaseLoading = true
+						try {
+							await releaseKfSession({ external_userid: this.externalUserId })
+							uni.showToast({ title: '已放回公海', icon: 'success' })
+						} catch (e) {
+						} finally {
+							await this.loadCustomer(true)
+							await this.loadClaimTransfer()
+							this.releaseLoading = false
+						}
+					}
+				})
+			},
+			async applyTransfer() {
+				if (this.claimIsPublic || this.claimIsOwner || this.transferApplying) return
+				this.transferApplying = true
+				try {
+					const d = await applyKfTransfer({ external_userid: this.externalUserId })
+					this.myTransfer = (d && d.request) || null
+					uni.showToast({ title: '转接申请已发送，等待处理', icon: 'none' })
+				} catch (e) {
+				} finally {
+					this.transferApplying = false
+				}
+			},
+			async handleTransfer(action) {
+				const t = this.incomingTransfer
+				if (!t || !t.id || this.transferHandlingId) return
+				this.transferHandlingId = t.id
+				try {
+					await handleKfTransfer({ id: t.id, action })
+					uni.showToast({ title: action === 'approve' ? '已同意转接' : '已拒绝转接', icon: 'success' })
+					this.incomingTransfer = null
+					await this.loadCustomer(true)
+					await this.loadClaimTransfer()
+				} catch (e) {
+				} finally {
+					this.transferHandlingId = 0
+				}
+			},
+			/** 标未读：回退已读水位线，左侧列表红点同步 +N；抑制自动标已读 */
+			async markUnread(m) {
+				this.msgMenuVisible = false
+				if (!m || m.direction != 1 || !m.id) return
+				this.suppressAutoRead = true
+				try {
+					await unreadSession({ external_userid: this.externalUserId, msg_id: m.id })
+					uni.showToast({ title: '已标为未读', icon: 'success' })
+					await this.loadMessages(true)
+					await this.loadCustomer(true)
+				} catch (e) {
+					this.suppressAutoRead = false
+				}
+				clearTimeout(this._unreadTimer)
+				this._unreadTimer = setTimeout(() => { this.suppressAutoRead = false }, 30000)
 			},
 			shortTime(t) { return t ? String(t).slice(5, 16) : '' },
 			isHighlighted(m) { return !!this.highlightMsgId && String(m.id) === String(this.highlightMsgId) },
@@ -811,6 +1021,7 @@
 				this.doSendText(text)
 			},
 			async doSendText(content) {
+				if (!this.ensureCanSend()) return
 				this.sending = true
 				const replyToId = (this.replyingTo && this.replyingTo.id) ? Number(this.replyingTo.id) : 0
 				try {
@@ -845,6 +1056,7 @@
 			// 快捷回复: 后端按「先文本后图片」发送, 文本可为空只发图片
 			async sendQuick(q) {
 				if (!q || this.sending) return
+				if (!this.ensureCanSend()) return
 				if (!this.sendTargetKfid || !this.externalUserId) {
 					uni.showToast({ title: '请先选择会话', icon: 'none' })
 					return
@@ -871,6 +1083,7 @@
 
 			// ---- 文件发送（串行队列） ----
 			chooseFile() {
+				if (!this.ensureCanSend()) return
 				uni.chooseFile({
 					count: 1,
 					success: (r) => {
@@ -886,6 +1099,7 @@
 				})
 			},
 			enqueueTask(task) {
+				if (!this.ensureCanSend()) return
 				task.id = Date.now() + Math.random()
 				task.state = 'wait'
 				task.progress = 0
@@ -915,16 +1129,17 @@
 			removeTask(task) { this.outbox = this.outbox.filter((t) => t.id !== task.id) },
 
 			// ---- 发送各类消息弹层 ----
-			openLinkModal() { this.sendModal = 'link' },
-			openMenuModal() { this.sendModal = 'menu' },
-			openMiniModal() { this.sendModal = 'miniprogram' },
-			openLocationModal() { this.sendModal = 'location' },
+			openLinkModal() { if (this.ensureCanSend()) this.sendModal = 'link' },
+			openMenuModal() { if (this.ensureCanSend()) this.sendModal = 'menu' },
+			openMiniModal() { if (this.ensureCanSend()) this.sendModal = 'miniprogram' },
+			openLocationModal() { if (this.ensureCanSend()) this.sendModal = 'location' },
 			addMenuItem() { if (this.menuForm.items.length < 20) this.menuForm.items.push({ type: 'click', content: '' }) },
 			removeMenuItem(ix) { if (this.menuForm.items.length > 1) this.menuForm.items.splice(ix, 1) },
 			chooseMiniThumb() {
 				uni.chooseImage({ count: 1, success: (r) => { this.miniForm.thumbPath = (r.tempFilePaths || [])[0] || '' } })
 			},
 			async confirmSend() {
+				if (!this.ensureCanSend()) return
 				const base = { open_kfid: this.sendTargetKfid, external_userid: this.externalUserId }
 				try {
 					if (this.sendModal === 'link') {
@@ -1040,8 +1255,12 @@
 				try {
 					const res = await getSessionList()
 					const items = (res && res.items) || []
+					// 保留全量行：转接横幅需要按 external_userid 找到客户名
+					this.customers = items
 					const c = items.find((it) => it.external_userid === this.externalUserId)
 					if (!c) return
+					// 认领状态由服务端下发；轮询时直接覆盖，保证多人操作后界面收敛
+					this.currentClaim = c
 					this.avatar = c.avatar || ''
 					this.remark = c.remark || ''
 					// 备注存在时头部优先展示备注，昵称作为补充
@@ -1472,4 +1691,28 @@
 	.extv-btn { font-size: calc(var(--fs-caption) + 2rpx); color: $gf-paper; background: linear-gradient(90deg, $gf-indigo 0%, #2e3a41 100%); padding: 8rpx 24rpx; border-radius: 8rpx; }
 	.extv-btn.doing { opacity: 0.6; }
 	.extv-answer { font-size: calc(var(--fs-body) - 2rpx); line-height: 1.8; color: $gf-ink-2; white-space: pre-wrap; word-break: break-all; }
+
+	/* ===== 认领 / 公海 / 转接 ===== */
+	.transfer-banner {
+		flex-shrink: 0; display: flex; align-items: center; gap: 14rpx; padding: 14rpx 24rpx;
+		background: rgba(178, 58, 46, 0.08); border-bottom: 1rpx solid rgba(178, 58, 46, 0.28);
+	}
+	.transfer-banner.mine { background: rgba(201, 162, 75, 0.10); border-bottom-color: rgba(201, 162, 75, 0.32); }
+	.tb-ico { font-size: var(--fs-title); }
+	.tb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
+	.tb-title { font-size: calc(var(--fs-body) - 2rpx); font-weight: 700; color: $gf-cinnabar; }
+	.tb-sub { font-size: calc(var(--fs-caption) + 1rpx); color: $gf-ink-2; }
+	.tb-acts { flex-shrink: 0; display: flex; gap: 10rpx; }
+	.tb-btn { padding: 8rpx 18rpx; font-size: calc(var(--fs-caption) + 2rpx); color: $gf-ink-2; border: 1rpx solid $gf-line; border-radius: 8rpx; }
+	.tb-btn.primary { color: $gf-paper; background: $gf-cinnabar; border-color: $gf-cinnabar; }
+	.claim-bar {
+		display: flex; align-items: center; gap: 12rpx; padding: 12rpx 16rpx; margin-bottom: 12rpx;
+		background: rgba(58, 74, 82, 0.05); border: 1rpx solid $gf-line-soft; border-radius: 10rpx;
+	}
+	.claim-tip { flex: 1; min-width: 0; font-size: calc(var(--fs-caption) + 2rpx); color: $gf-ink-2; }
+	.claim-btn { flex-shrink: 0; padding: 8rpx 20rpx; font-size: calc(var(--fs-caption) + 2rpx); color: $gf-ink-2; border: 1rpx solid $gf-line; border-radius: 8rpx; }
+	.claim-btn.primary { color: $gf-paper; background: $gf-cinnabar; border-color: $gf-cinnabar; }
+	.claim-btn.danger { color: #c0463a; border-color: rgba(192, 70, 58, 0.5); background: rgba(192, 70, 58, 0.06); }
+	.tool-row.locked { opacity: 0.45; }
+	.msg-input.locked { color: $gf-ink-3; background: rgba(58, 74, 82, 0.02); }
 </style>

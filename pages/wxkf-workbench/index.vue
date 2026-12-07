@@ -150,6 +150,7 @@
 						<text class="c-time">{{ shortTime(c.last_msg_time) }}</text>
 					</view>
 					<view class="c-foot">
+						<text v-if="c.claim_status !== undefined" class="gf-tag" :class="claimTagClass(c)">{{ claimTagText(c) }}</text>
 						<text v-if="c.session_count > 1" class="gf-tag gf-tag-ink">{{ c.session_count }} 个会话</text>
 						<text v-if="c.auto_reply === false" class="gf-tag gf-tag-gray">自动回复已关</text>
 						<text v-if="c.order_check_status" class="gf-tag" :class="orderStatusClass(c.order_check_status)">{{ orderStatusLabel(c.order_check_status) }}</text>
@@ -378,6 +379,16 @@
 			shortTime(t) {
 				if (!t) return ''
 				return String(t).slice(5, 16)
+			},
+			// 认领归属标签：与 session/list 的 claim_* 保持一致
+			claimTagClass(c) {
+				if (!c || c.claim_status == 0 || c.claim_is_public) return 'gf-tag-gold'
+				return c.claim_is_owner ? 'gf-tag-ink' : 'gf-tag-gray'
+			},
+			claimTagText(c) {
+				if (!c || c.claim_status == 0 || c.claim_is_public) return '未认领'
+				if (c.claim_is_owner) return '我服务中'
+				return (c.claim_owner_admin_name || '其他管理员') + ' 服务中'
 			},
 			avatarText(c) {
 				const n = c.remark || c.nickname || c.external_userid || '客'

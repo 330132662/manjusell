@@ -49,6 +49,21 @@ export const takeoverSession = (params) => post(`${P}/session/takeover`, params)
 export const readSession = (params) => post(`${P}/session/read`, params)
 export const readAllSessions = () => post(`${P}/session/readAll`)
 
+// 标记未读（回退已读水位线，会话列表未读红点同步 +N）
+export const unreadSession = (params) => post(`${P}/session/unread`, params)
+
+// ===== 会话认领 / 公海 / 转接（与 PC 后台同一套接口）=====
+// 认领：并发时服务端随机抽签，失败响应 data 带 won=false + claim
+export const claimKfSession = (params) => post(`${P}/session/claim`, params)
+// 放回公海：仅当前服务管理员可操作
+export const releaseKfSession = (params) => post(`${P}/session/release`, params)
+// 申请转接：非服务管理员发起，60 秒内由服务管理员处理
+export const applyKfTransfer = (params) => post(`${P}/session/transferApply`, params)
+// 查询转接提醒：pending=我待处理的申请；my_request=我在当前会话发起的申请
+export const getKfTransferPending = (params) => get(`${P}/session/transferPending`, params)
+// 处理转接：action = approve | reject
+export const handleKfTransfer = (params) => post(`${P}/session/transferHandle`, params)
+
 // 客户设置：自动回复 / 订单状态 / 备注
 export const setAutoReply = (params) => post(`${P}/session/autoReply`, params)
 export const setOrderStatus = (params) => post(`${P}/session/orderStatus`, params)
@@ -162,6 +177,12 @@ export default {
 	takeoverSession,
 	readSession,
 	readAllSessions,
+	unreadSession,
+	claimKfSession,
+	releaseKfSession,
+	applyKfTransfer,
+	getKfTransferPending,
+	handleKfTransfer,
 	setAutoReply,
 	setOrderStatus,
 	setCustomerRemark,
