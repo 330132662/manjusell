@@ -147,7 +147,7 @@
 			<view class="action-icons">
 				<!-- 通知状态常驻; 搜索/全部已读/刷新收进「操作」弹层 -->
 				<view class="act-btn" :class="{ on: notifyOn }" @click="toggleDesktopNotify">铃</view>
-				<view class="act-btn" @click="toggleActionSheet">操</view>
+				<view class="act-btn" @click="toggleActionSheet">操作</view>
 			</view>
 		</view>
 

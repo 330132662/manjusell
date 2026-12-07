@@ -1,4 +1,4 @@
-﻿<template>
+<template>
 	<page-shell>
 	<view class="page gf-page" :style="capsuleSafeStyle">
 		<watermark-overlay />
@@ -22,7 +22,7 @@
 			<view class="ch-acts">
 				<!-- 客户资料 / 会话操作 两个弹层入口; 备注入口在下方客户状态栏 -->
 				<view class="ch-act" @click="openCustomerSheet">资</view>
-				<view class="ch-act" @click="openSessionSheet">操</view>
+				<view class="ch-act" @click="openSessionSheet">操作</view>
 			</view>
 		</view>
 
