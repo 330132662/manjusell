@@ -5,7 +5,7 @@
 		<view class="topbar">
 			<view class="topbar-back" @click="goBack">‹</view>
 			<text class="topbar-title">站内提醒</text>
-			<view class="topbar-action" @click="readAll">全部已读</view>
+<!--			<view class="topbar-action" @click="readAll">全部已读</view>-->
 		</view>
 
 		<view class="filters">

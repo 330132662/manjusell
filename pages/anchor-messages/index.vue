@@ -8,7 +8,7 @@
 				<text class="gf-title">消息中心</text>
 				<text class="gf-subtitle">未读 {{ unread }} 条</text>
 			</view>
-			<view class="gf-topbar-act" @click="readAll">全部已读</view>
+<!--			<view class="gf-topbar-act" @click="readAll">全部已读</view>-->
 		</view>
 
 		<view class="gf-tabs">
