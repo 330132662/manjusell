@@ -1,0 +1,49 @@
+// 该 build.gradle 仅用于把插件源码编译成 aar（HBuilderX 云打包不会执行它）。
+// 云打包阶段注入第三方依赖的唯一入口是本插件 package.json 的 dependencies 节点。
+apply plugin: 'com.android.library'
+
+android {
+    // AGP 7.3+ / 8.x 使用 namespace；若使用 AGP 7.0~7.2，请改为在 AndroidManifest.xml 中声明 package 属性
+    namespace 'com.dingyao.visitorpush'
+    compileSdkVersion 33
+
+    defaultConfig {
+        minSdkVersion 21
+        consumerProguardFiles 'consumer-rules.pro'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    // 插件目录采用 uni 原生插件约定的扁平结构：AndroidManifest.xml 位于 android/ 根目录
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src/main/java']
+            jniLibs.srcDirs = ['libs']
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+dependencies {
+    // uni-app 运行时（编译期使用，不打包进 aar）。从 DCloud 离线 SDK 中拷贝 uniapp-v8-release.aar 到 android/libs/
+    compileOnly fileTree(include: ['uniapp-v8-release.aar'], dir: 'libs')
+    // uni-app 运行基座内置 fastjson 与 androidx.core，插件内仅编译期引用，避免 aar 重复携带
+    compileOnly 'com.alibaba:fastjson:1.2.83'
+    compileOnly 'androidx.core:core:1.9.0'
+    // FCM SDK：编译期依赖；云打包时由 package.json 的 dependencies 注入到主工程运行时
+    implementation 'com.google.firebase:firebase-messaging:23.4.0'
+}
+
+// 源码中包含中文通知文案，固定 UTF-8 避免不同构建机默认编码不一致导致乱码
+tasks.withType(JavaCompile) {
+    options.encoding = 'UTF-8'
+}

@@ -20,6 +20,10 @@
         "modules" : {
             "VideoPlayer" : {}
         },
+        /* 原生插件配置（本地插件，键名为插件 id） */
+        "nativePlugins" : {
+            "DYVisitorPush" : {}
+        },
         /* 应用发布信息 */
         "distribute" : {
             /* android打包配置 */
@@ -47,7 +51,9 @@
                 "dSYMs" : false
             },
             /* SDK配置 */
-            "sdkConfigs" : {},
+            "sdkConfigs" : {
+                "push" : {}
+            },
             "icons" : {
                 "android" : {
                     "hdpi" : "unpackage/res/icons/72x72.png",

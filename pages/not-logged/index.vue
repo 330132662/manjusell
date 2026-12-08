@@ -1,155 +1,149 @@
-﻿<template>
+<template>
 	<page-shell>
-	<view class="page gf-page" :style="capsuleSafeStyle">
-		<view class="gf-topbar">
-			<view class="gf-topbar-mid">
-				<text class="gf-title">鼎耀工作台</text>
-				<!-- <text class="gf-subtitle">公告 · 登录</text> -->
+		<view class="page gf-page" :style="capsuleSafeStyle">
+			<view class="gf-topbar">
+				<view class="gf-topbar-mid">
+					<text class="gf-title">鼎耀工作台</text>
+					<!-- <text class="gf-subtitle">公告 · 登录</text> -->
+				</view>
+				<view class="topbar-holder"></view>
 			</view>
-			<view class="topbar-holder"></view>
-		</view>
 
-		<scroll-view scroll-y class="gf-scroll">
-			<view class="gf-pad">
-				<!-- ===== 上：公告板（暂时隐藏） ===== -->
-				<view v-if="false" class="gf-card board">
-					<view class="gf-card-title">
-						<text>公告板</text>
-						<text class="gf-card-title-sub">{{ notices.length }} 则公告</text>
-					</view>
+			<scroll-view scroll-y class="gf-scroll">
+				<view class="gf-pad">
+					<!-- ===== 上：公告板（暂时隐藏） ===== -->
+					<view v-if="false" class="gf-card board">
+						<view class="gf-card-title">
+							<text>公告板</text>
+							<text class="gf-card-title-sub">{{ notices.length }} 则公告</text>
+						</view>
 
-					<view class="board-lead">
-						<text class="board-lead-mark">告</text>
-						<text class="board-lead-text">欢迎来到企业工作台，如果您是学员，请通过购买渠道联系陪跑老师。</text>
-					</view>
+						<view class="board-lead">
+							<text class="board-lead-mark">告</text>
+							<text class="board-lead-text">欢迎来到企业工作台，如果您是学员，请通过购买渠道联系陪跑老师。</text>
+						</view>
 
-					<view v-if="notices.length">
-						<view v-for="item in notices" :key="item.id" class="notice"
-							:class="{ open: expandedId === item.id }" @click="toggleNotice(item.id)">
-							<view class="notice-head">
-								<text class="notice-tag" :class="item.tagClass">{{ item.tag }}</text>
-								<text class="notice-title">{{ item.title }}</text>
-								<text class="notice-arrow">{{ expandedId === item.id ? '收起' : '展开' }}</text>
+						<view v-if="notices.length">
+							<view v-for="item in notices" :key="item.id" class="notice"
+								:class="{ open: expandedId === item.id }" @click="toggleNotice(item.id)">
+								<view class="notice-head">
+									<text class="notice-tag" :class="item.tagClass">{{ item.tag }}</text>
+									<text class="notice-title">{{ item.title }}</text>
+									<text class="notice-arrow">{{ expandedId === item.id ? '收起' : '展开' }}</text>
+								</view>
+								<text class="notice-date">{{ item.date }}</text>
+								<view v-if="expandedId === item.id" class="notice-body">
+									<text class="notice-content">{{ item.content }}</text>
+								</view>
 							</view>
-							<text class="notice-date">{{ item.date }}</text>
-							<view v-if="expandedId === item.id" class="notice-body">
-								<text class="notice-content">{{ item.content }}</text>
+						</view>
+						<view v-else class="gf-state small">
+							<text class="gf-state-text">暂无公告</text>
+						</view>
+					</view>
+
+					<!-- ===== 学员中心入口：微信静默登录（后端拿到 unionid 即成功）进入视频上传 ===== -->
+					<view class="student-card" @click="onStudentCardTap">
+						<view class="login-card-hd">
+							<view class="gf-seal student-seal">学</view>
+							<view class="login-card-hd-txt">
+								<text class="login-card-title">学员中心</text>
+								<!-- <text class="login-card-sub">课程学习 · 作业上传</text> -->
 							</view>
+							<view class="card-enter-btn student-btn">进入学员中心</view>
 						</view>
+						<text class="login-card-desc">微信授权登录 · 上传学习视频</text>
 					</view>
-					<view v-else class="gf-state small">
-						<text class="gf-state-text">暂无公告</text>
-					</view>
-				</view>
 
-				<!-- ===== 学员中心入口：微信静默登录（后端拿到 unionid 即成功）进入视频上传 ===== -->
-				<view class="student-card" @click="onStudentCardTap">
-					<view class="login-card-hd">
-						<view class="gf-seal student-seal">学</view>
-						<view class="login-card-hd-txt">
-							<text class="login-card-title">学员中心</text>
-							<text class="login-card-sub">课程学习 · 作业上传</text>
+					<!-- ===== 下：登录入口 ===== -->
+					<view class="login-card">
+						<view class="login-card-hd">
+							<view class="gf-seal">内部</view>
+							<view class="login-card-hd-txt">
+								<text class="login-card-title">登录入口</text>
+								<!-- <text class="login-card-sub">请由此登录工作台</text> -->
+							</view>
+							<view class="card-enter-btn login-btn" @click="goAnchorLogin">进入登录</view>
 						</view>
-					</view>
-					<text class="login-card-desc">微信授权登录 · 上传学习视频</text>
-					<button class="gf-btn-main student-btn">进入学员中心</button>
-				</view>
 
-				<!-- ===== 下：登录入口 ===== -->
-				<view class="login-card">
-					<view class="login-card-hd">
-						<view class="gf-seal">播</view>
-						<view class="login-card-hd-txt">
-							<text class="login-card-title">登录入口</text>
-							<text class="login-card-sub">请由此登录工作台</text>
+						<text class="login-card-desc">排班开播 · 客户服务</text>
+						<!-- <text class="login-hint">请使用账号密码登录，登录后方可进入工作台</text> -->
+					</view>
+
+					<!-- <text class="gf-hint gf-hint-c">浏览公告无需登录；如需相关操作，请从上方入口登录。</text> -->
+
+					<!-- ===== 底部：视频播放器（COS 视频，不自动播放） ===== -->
+					<view class="gf-card video-card">
+						<view class="gf-card-title">
+							<text>{{ videoTitle }}</text>
+							<text v-if="videoUrl" class="gf-card-title-sub">点击播放</text>
 						</view>
+
+						<video v-if="videoUrl" class="video-player" :src="videoUrl" :poster="videoPoster"
+							:autoplay="false" :controls="true" :show-play-btn="true" :show-fullscreen-btn="true"
+							:enable-progress-gesture="true" object-fit="contain" @error="onVideoError"></video>
+						<view v-else class="video-placeholder">
+							<text class="video-placeholder-ico">▶</text>
+							<text class="video-placeholder-text">视频地址未配置</text>
+							<text class="video-placeholder-sub">请在 utils/config.js 填写 COS_VIDEO_URL</text>
+						</view>
+
 					</view>
 
-					<text class="login-card-desc">排班开播 · 客户服务</text>
+					<!-- ===== 字体大小调节 ===== -->
+					<view class="font-scale-entry" @click="openFontScale">
+						<view class="fse-ico">字</view>
+						<view class="fse-main">
+							<text class="fse-t">字体大小</text>
+							<text class="fse-d">当前 · {{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
+						</view>
+						<text class="fse-go">›</text>
+					</view>
 
-					<button class="gf-btn-main login-btn" @click="goAnchorLogin">
-						进入登录
+					<!-- ===== 分享给好友（小程序 open-type=share 触发 onShareAppMessage） ===== -->
+					<!-- #ifdef MP-WEIXIN -->
+					<button class="share-btn" open-type="share">
+						<text class="share-btn-ico">➦</text>
+						<text>分享给好友</text>
 					</button>
-					<!-- <text class="login-hint">请使用账号密码登录，登录后方可进入工作台</text> -->
+					<!-- #endif -->
+					<!-- 联系技术老师（企微「联系我」插件卡片）已迁移至 pages/contact-teacher/index -->
 				</view>
+			</scroll-view>
 
-				<!-- <text class="gf-hint gf-hint-c">浏览公告无需登录；如需相关操作，请从上方入口登录。</text> -->
-
-				<!-- ===== 底部：视频播放器（COS 视频，不自动播放） ===== -->
-				<view class="gf-card video-card">
-					<view class="gf-card-title">
-						<text>{{ videoTitle }}</text>
-						<text v-if="videoUrl" class="gf-card-title-sub">点击播放</text>
-					</view>
-
-					<video v-if="videoUrl" class="video-player" :src="videoUrl" :poster="videoPoster" :autoplay="false"
-						:controls="true" :show-play-btn="true" :show-fullscreen-btn="true"
-						:enable-progress-gesture="true" object-fit="contain" @error="onVideoError"></video>
-					<view v-else class="video-placeholder">
-						<text class="video-placeholder-ico">▶</text>
-						<text class="video-placeholder-text">视频地址未配置</text>
-						<text class="video-placeholder-sub">请在 utils/config.js 填写 COS_VIDEO_URL</text>
-					</view>
-
-				</view>
-
-				<!-- ===== 字体大小调节 ===== -->
-				<view class="font-scale-entry" @click="openFontScale">
-					<view class="fse-ico">字</view>
-					<view class="fse-main">
-						<text class="fse-t">字体大小</text>
-						<text class="fse-d">当前 · {{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
-					</view>
-					<text class="fse-go">›</text>
-				</view>
-
-				<!-- ===== 分享给好友（小程序 open-type=share 触发 onShareAppMessage） ===== -->
-				<!-- #ifdef MP-WEIXIN -->
-				<button class="share-btn" open-type="share">
-					<text class="share-btn-ico">➦</text>
-					<text>分享给好友</text>
-				</button>
-				<!-- #endif -->
-				<!-- 联系技术老师（企微「联系我」插件卡片）已迁移至 pages/contact-teacher/index -->
-			</view>
-		</scroll-view>
-
-		<!-- 字体大小设置弹窗 -->
-		<view v-if="fontScaleVisible" class="gf-mask" @click="fontScaleVisible = false">
-			<view class="gf-sheet" @click.stop>
-				<view class="gf-sheet-hd"><text>字体大小</text><text class="gf-sheet-x" @click="fontScaleVisible = false">✕</text></view>
-				<view class="gf-sheet-bd font-scale-bd">
-					<!-- 预览区 -->
-					<view class="fs-preview">
-						<text class="fs-preview-name" :style="{ fontSize: scaleRpx(34) }">鼎耀工作台 · 登录入口</text>
-						<text class="fs-preview-msg" :style="{ fontSize: scaleRpx(24) }">点击下方按钮进入相应功能模块。</text>
-						<text class="fs-preview-time" :style="{ fontSize: scaleRpx(20) }">当前档位 · {{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
-					</view>
-					<!-- 横向 5 档 -->
-					<view class="fs-slider">
-						<view
-							v-for="(lv, i) in fontScaleLevels()"
-							:key="i"
-							class="fs-dot"
-							:class="{ on: fontScaleLevelIndex() === i }"
-							@click="chooseFontScaleLevel(i)"
-						>
-							<view class="fs-circle">
-								<text :style="{ fontSize: scaleRpx(14 + i * 2) }">A</text>
-							</view>
-							<text class="fs-dot-label">{{ lv.label }}</text>
+			<!-- 字体大小设置弹窗 -->
+			<view v-if="fontScaleVisible" class="gf-mask" @click="fontScaleVisible = false">
+				<view class="gf-sheet" @click.stop>
+					<view class="gf-sheet-hd"><text>字体大小</text><text class="gf-sheet-x"
+							@click="fontScaleVisible = false">✕</text></view>
+					<view class="gf-sheet-bd font-scale-bd">
+						<!-- 预览区 -->
+						<view class="fs-preview">
+							<text class="fs-preview-name" :style="{ fontSize: scaleRpx(34) }">鼎耀工作台 · 登录入口</text>
+							<text class="fs-preview-msg" :style="{ fontSize: scaleRpx(24) }">点击下方按钮进入相应功能模块。</text>
+							<text class="fs-preview-time" :style="{ fontSize: scaleRpx(20) }">当前档位 ·
+								{{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
 						</view>
+						<!-- 横向 5 档 -->
+						<view class="fs-slider">
+							<view v-for="(lv, i) in fontScaleLevels()" :key="i" class="fs-dot"
+								:class="{ on: fontScaleLevelIndex() === i }" @click="chooseFontScaleLevel(i)">
+								<view class="fs-circle">
+									<text :style="{ fontSize: scaleRpx(14 + i * 2) }">A</text>
+								</view>
+								<text class="fs-dot-label">{{ lv.label }}</text>
+							</view>
+						</view>
+						<!-- 恢复默认 -->
+						<view class="fs-reset" @click="chooseFontScaleLevel(0)">恢复默认（标准 1.0x）</view>
 					</view>
-					<!-- 恢复默认 -->
-					<view class="fs-reset" @click="chooseFontScaleLevel(0)">恢复默认（标准 1.0x）</view>
-				</view>
-				<view class="gf-sheet-ft">
-					<view class="gf-btn gf-btn-ghost" @click="fontScaleVisible = false">完成</view>
+					<view class="gf-sheet-ft">
+						<view class="gf-btn gf-btn-ghost" @click="fontScaleVisible = false">完成</view>
+					</view>
 				</view>
 			</view>
+			<view class="font-scale-entry" style="margin-inline: 20rpx;">工业和信息化部 备案号 鲁ICP备2026027590号-2X</view>
 		</view>
-
-	</view>
 	</page-shell>
 </template>
 
@@ -568,7 +562,6 @@
 	}
 
 	.student-btn {
-		width: 100%;
 		background: linear-gradient(90deg, $gf-ink 0%, #2e3a41 100%);
 	}
 
@@ -597,10 +590,13 @@
 	.login-card-hd {
 		display: flex;
 		align-items: center;
+		justify-content: space-between;
 		gap: 16rpx;
 	}
 
 	.login-card-hd-txt {
+		flex: 1;
+		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 6rpx;
@@ -621,14 +617,34 @@
 
 	.login-card-desc {
 		display: block;
-		margin: 20rpx 0 24rpx;
+		margin: 14rpx 0 0;
 		font-size: 24rpx;
 		line-height: 1.6;
 		color: $gf-ink-2;
 	}
 
+	/* 入口按钮：收进标题行右侧，压缩卡片纵向高度 */
+	.card-enter-btn {
+		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 52rpx;
+		padding: 10rpx 20rpx;
+		margin: 0;
+		border-radius: 10rpx;
+		font-size: 23rpx;
+		font-weight: 700;
+		letter-spacing: 1rpx;
+		line-height: 1.2;
+		white-space: nowrap;
+		color: #fdf6e6;
+		border: 1rpx solid $gf-gold;
+		box-shadow: 0 4rpx 12rpx rgba(178, 58, 46, 0.18);
+	}
+
 	.login-btn {
-		width: 100%;
+		background: linear-gradient(180deg, #c0463a 0%, $gf-cinnabar 100%);
 	}
 
 	.login-hint {
@@ -719,30 +735,77 @@
 	 * 根容器 page-shell 挂 .a11y.a11y-lvN → a11y.scss 注入档位变量
 	 * ============================================================ */
 	.page.gf-page {
-		.gf-title { font-size: var(--fs-title); }
-		.gf-tag { font-size: var(--fs-caption); }
-		.gf-state-text { font-size: calc(var(--fs-body) - 2rpx); }
+		.gf-title {
+			font-size: var(--fs-title);
+		}
+
+		.gf-tag {
+			font-size: var(--fs-caption);
+		}
+
+		.gf-state-text {
+			font-size: calc(var(--fs-body) - 2rpx);
+		}
 
 		/* 登录卡片 */
-		.login-card-title { font-size: calc(var(--fs-title) - 6rpx); }
-		.login-card-sub { font-size: calc(var(--fs-caption) + 2rpx); }
-		.login-card-desc { font-size: var(--fs-subtitle); }
+		.login-card-title {
+			font-size: calc(var(--fs-title) - 6rpx);
+		}
+
+		.login-card-sub {
+			font-size: calc(var(--fs-caption) + 2rpx);
+		}
+
+		.login-card-desc {
+			font-size: var(--fs-subtitle);
+		}
+
+		.card-enter-btn {
+			font-size: calc(var(--fs-caption) + 1rpx);
+		}
 
 		/* 公告 */
-		.board-lead-text { font-size: calc(var(--fs-subtitle) - 1rpx); }
-		.notice-tag { font-size: var(--fs-caption); }
-		.notice-title { font-size: var(--fs-body); }
-		.notice-arrow { font-size: calc(var(--fs-caption) + 1rpx); }
-		.notice-date { font-size: calc(var(--fs-caption) + 1rpx); }
-		.notice-content { font-size: var(--fs-subtitle); }
+		.board-lead-text {
+			font-size: calc(var(--fs-subtitle) - 1rpx);
+		}
+
+		.notice-tag {
+			font-size: var(--fs-caption);
+		}
+
+		.notice-title {
+			font-size: var(--fs-body);
+		}
+
+		.notice-arrow {
+			font-size: calc(var(--fs-caption) + 1rpx);
+		}
+
+		.notice-date {
+			font-size: calc(var(--fs-caption) + 1rpx);
+		}
+
+		.notice-content {
+			font-size: var(--fs-subtitle);
+		}
 
 		/* 视频占位 */
-		.video-placeholder-text { font-size: calc(var(--fs-subtitle) + 2rpx); }
-		.video-placeholder-sub { font-size: var(--fs-caption); }
+		.video-placeholder-text {
+			font-size: calc(var(--fs-subtitle) + 2rpx);
+		}
+
+		.video-placeholder-sub {
+			font-size: var(--fs-caption);
+		}
 
 		/* 分享按钮 */
-		.share-btn { font-size: calc(var(--fs-subtitle) + 2rpx); }
-		.share-btn-ico { font-size: calc(var(--fs-title) - 10rpx); }
+		.share-btn {
+			font-size: calc(var(--fs-subtitle) + 2rpx);
+		}
+
+		.share-btn-ico {
+			font-size: calc(var(--fs-title) - 10rpx);
+		}
 	}
 
 	/* ---------- 字体设置入口卡片 ---------- */
@@ -750,7 +813,7 @@
 		display: flex;
 		align-items: center;
 		gap: 16rpx;
-		width: 100%;
+		width: auto;
 		height: 84rpx;
 		margin-bottom: 18rpx;
 		padding: 0 24rpx;
@@ -758,6 +821,7 @@
 		border: 1rpx solid $gf-line;
 		border-radius: 14rpx;
 	}
+
 	.fse-ico {
 		flex-shrink: 0;
 		width: 52rpx;
@@ -772,13 +836,35 @@
 		border: 2rpx solid $gf-gold;
 		background: rgba(201, 162, 75, 0.14);
 	}
-	.fse-main { flex: 1; display: flex; flex-direction: column; gap: 4rpx; }
-	.fse-t { font-size: 27rpx; font-weight: 600; color: $gf-ink; }
-	.fse-d { font-size: 20rpx; color: $gf-ink-3; }
-	.fse-go { font-size: 38rpx; color: $gf-ink-3; }
+
+	.fse-main {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 4rpx;
+	}
+
+	.fse-t {
+		font-size: 27rpx;
+		font-weight: 600;
+		color: $gf-ink;
+	}
+
+	.fse-d {
+		font-size: 20rpx;
+		color: $gf-ink-3;
+	}
+
+	.fse-go {
+		font-size: 38rpx;
+		color: $gf-ink-3;
+	}
 
 	/* ---------- 字体设置弹窗 ---------- */
-	.font-scale-bd { padding-top: 32rpx; }
+	.font-scale-bd {
+		padding-top: 32rpx;
+	}
+
 	.fs-preview {
 		background: rgba(253, 246, 230, 0.7);
 		border: 1rpx solid $gf-line-soft;
@@ -789,13 +875,22 @@
 		flex-direction: column;
 		gap: 10rpx;
 	}
+
 	.fs-preview-name {
 		font-weight: 700;
 		color: $gf-ink;
 		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
 	}
-	.fs-preview-msg { color: $gf-ink-2; line-height: 1.6; }
-	.fs-preview-time { color: $gf-ink-3; letter-spacing: 1rpx; }
+
+	.fs-preview-msg {
+		color: $gf-ink-2;
+		line-height: 1.6;
+	}
+
+	.fs-preview-time {
+		color: $gf-ink-3;
+		letter-spacing: 1rpx;
+	}
 
 	.fs-slider {
 		display: flex;
@@ -804,6 +899,7 @@
 		position: relative;
 		padding: 0 8rpx;
 	}
+
 	.fs-slider::before {
 		content: '';
 		position: absolute;
@@ -814,6 +910,7 @@
 		background: $gf-line;
 		z-index: 0;
 	}
+
 	.fs-dot {
 		display: flex;
 		flex-direction: column;
@@ -822,6 +919,7 @@
 		position: relative;
 		z-index: 1;
 	}
+
 	.fs-circle {
 		width: 68rpx;
 		height: 68rpx;
@@ -836,6 +934,7 @@
 		color: $gf-ink-3;
 		transition: all 0.18s ease;
 	}
+
 	.fs-dot.on .fs-circle {
 		background: $gf-cinnabar;
 		border-color: $gf-cinnabar;
@@ -843,15 +942,18 @@
 		box-shadow: 0 6rpx 18rpx rgba(178, 58, 46, 0.3);
 		transform: scale(1.08);
 	}
+
 	.fs-dot-label {
 		font-size: 20rpx;
 		color: $gf-ink-3;
 		letter-spacing: 1rpx;
 	}
+
 	.fs-dot.on .fs-dot-label {
 		color: $gf-cinnabar;
 		font-weight: 700;
 	}
+
 	.fs-reset {
 		text-align: center;
 		padding: 24rpx 0 8rpx;
