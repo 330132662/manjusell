@@ -518,7 +518,7 @@
 	import {
 		getSessionList, getSessionMessages, sendSessionMessage, sendSessionFile, sendSessionLink,
 		sendSessionMenu, sendSessionMiniprogram, sendSessionLocation, recallSessionMessage,
-		readSession, takeoverSession, getServicerList, getSessionOrders, manualSync,
+		takeoverSession, getServicerList, getSessionOrders, manualSync,
 		getQuickReplyList, sendQuickReply, getCustomerProfile, analyzeCustomerProfile, analyzeVoice, mediaGetUrl,
 		saveKnowledge, setAutoReply, setCustomerRemark,
 		getCustomerVideos, getVideoAnalysis, analyzeVideo,
@@ -561,8 +561,6 @@
 				myTransfer: null,
 				nowTick: Date.now(),
 				transferTimer: null,
-				// 手动标未读后抑制自动标已读，直到切换会话/发送消息/30 秒后
-				suppressAutoRead: false,
 				loading: false,
 				messages: [],
 				recallEnabled: false,
@@ -804,10 +802,7 @@
 					this.messages = (res && res.items) || []
 					this.recallEnabled = !!(res && res.recall_enabled)
 					if (!silent) {
-						// 全局搜索跳转 / 手动标未读后都不自动标已读，否则红点会被立刻清掉
-						if (!this.highlightMsgId && !this.suppressAutoRead) {
-							try { await readSession({ external_userid: this.externalUserId }) } catch (e) {}
-						}
+						// 打开会话只加载消息，不再自动标记已读：未读只由人工客服发送回复时后端清零
 						this.$nextTick(() => {
 							if (this.highlightMsgId) this.locateHighlighted()
 							else this.scrollToBottom()
@@ -834,7 +829,6 @@
 			switchSession(key) {
 				this.activeKey = key
 				this.contentKeyword = ''
-				this.suppressAutoRead = false
 				this.$nextTick(() => this.scrollToBottom())
 			},
 
@@ -967,21 +961,17 @@
 					this.transferHandlingId = 0
 				}
 			},
-			/** 标未读：回退已读水位线，左侧列表红点同步 +N；抑制自动标已读 */
+			/** 标未读：回退已读水位线，左侧列表红点同步 +N */
 			async markUnread(m) {
 				this.msgMenuVisible = false
 				if (!m || m.direction != 1 || !m.id) return
-				this.suppressAutoRead = true
 				try {
 					await unreadSession({ external_userid: this.externalUserId, msg_id: m.id })
 					uni.showToast({ title: '已标为未读', icon: 'success' })
 					await this.loadMessages(true)
 					await this.loadCustomer(true)
 				} catch (e) {
-					this.suppressAutoRead = false
 				}
-				clearTimeout(this._unreadTimer)
-				this._unreadTimer = setTimeout(() => { this.suppressAutoRead = false }, 30000)
 			},
 			shortTime(t) { return t ? String(t).slice(5, 16) : '' },
 			isHighlighted(m) { return !!this.highlightMsgId && String(m.id) === String(this.highlightMsgId) },
