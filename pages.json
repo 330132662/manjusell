@@ -403,6 +403,14 @@
 				"navigationBarTitleText": "换班邀请",
 				"navigationStyle": "custom"
 			}
+		},
+		{
+			"path": "pages/article/view",
+			"style": {
+				"navigationBarTitleText": "文章",
+				"navigationStyle": "custom",
+				"enablePullDownRefresh": false
+			}
 		}
 	],
 	// 企业微信「联系我」插件（contactPlugin）：微信小程序插件声明必须写在 pages.json 根级，
