@@ -29,7 +29,7 @@
 		<!-- 客户状态栏：自动回复开关 + 备注 -->
 		<view class="cust-bar">
 			<view class="cust-bar-item">
-				<text class="cust-bar-label">自动回复</text>
+				<text class="cust-bar-label">自动</text>
 				<switch class="cust-switch" :checked="autoReply" :disabled="autoReplyPending" color="#b23a2e" @change="toggleAutoReply" />
 			</view>
 			<view class="cust-bar-sep"></view>
