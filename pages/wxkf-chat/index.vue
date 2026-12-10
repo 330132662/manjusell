@@ -168,18 +168,18 @@
 					<text class="outbox-x" @click="removeTask(task)">✕</text>
 				</view>
 			</view>
-			<!-- 认领状态条：未认领引导认领；我服务中可放回公海；他人服务中可申请转接 -->
+			<!-- 认领状态条：未认领/他人服务中就地提供「一键接手」快捷按钮；我服务中可放回公海 -->
 			<view v-if="claimIsPublic" class="claim-bar">
-				<text class="claim-tip">会话尚未认领，点右上角「操 → 认领会话」后即可回复</text>
-				<text class="claim-btn primary" @click="openSessionSheet">会话操作</text>
+				<text class="claim-tip">会话尚未认领，认领后即可回复客户</text>
+				<text class="claim-btn primary" :class="{ disabled: quickClaimDisabled }" @click="onQuickClaim">{{ quickClaimLabel }}</text>
 			</view>
 			<view v-else-if="claimIsOwner" class="claim-bar">
 				<text class="claim-tip">当前会话由你服务</text>
 				<text class="claim-btn danger" @click="releaseSession">{{ releaseLoading ? '处理中…' : '放回公海' }}</text>
 			</view>
 			<view v-else class="claim-bar">
-				<text class="claim-tip">当前服务人员：{{ claimOwnerName }}；点「操 → 申请转接」可接手</text>
-				<text class="claim-btn primary" @click="openSessionSheet">会话操作</text>
+				<text class="claim-tip">当前服务人员：{{ claimOwnerName }}，你暂时不能回复；如需接手请点右侧按钮</text>
+				<text class="claim-btn primary" :class="{ disabled: quickClaimDisabled }" @click="onQuickClaim">{{ quickClaimLabel }}</text>
 			</view>
 
 			<!-- 工具栏: 高频常驻, 低频卡片消息收进「更多」 -->
@@ -208,11 +208,18 @@
 				<text class="replying-text">{{ quoteSummaryOf(replyingTo) }}</text>
 				<text class="replying-cancel" @click="cancelReply">✕</text>
 			</view>
-			<!-- 输入框 -->
+			<!-- 输入框：锁定时用同位置视图替换原生 textarea（原生组件层级盖不住覆盖层），就地一键接手 -->
 			<view class="input-row">
-				<textarea class="msg-input" :class="{ locked: !canSend }" v-model="inputText"
-					:placeholder="claimIsPublic ? '会话未认领，请先点「认领」' : (claimIsOwner ? '输入消息…' : '当前由 ' + claimOwnerName + ' 服务，如需接手请点「申请转接」')"
-					placeholder-class="ph" :auto-height="true" :disabled="!canSend" />
+				<textarea v-if="canSend" class="msg-input" v-model="inputText"
+					placeholder="输入消息…" placeholder-class="ph" :auto-height="true" />
+				<view v-else class="msg-input input-claim-overlay" @click="onQuickClaim">
+					<text class="claim-btn primary" :class="{ disabled: quickClaimDisabled }">
+						{{ claimIsPublic ? '一键认领会话' : '申请转接接手' }}
+					</text>
+					<text class="input-claim-hint">
+						{{ claimIsPublic ? '认领后即可回复客户' : '向当前服务人员发起接手申请' }}
+					</text>
+				</view>
 				<view class="send-btn" :class="{ disabled: !canSend || sending || !inputText.trim() }" @click="sendText">发送</view>
 			</view>
 		</view>
@@ -684,6 +691,17 @@
 				return items.length
 			},
 			canSend() { return this.claimIsOwner },
+			// 服务权锁下「一键接手」快捷入口: 公海=认领会话, 他人服务中=申请转接
+			// (后端权限模型不允许他人服务中直接认领, 故用转接申请接手)。状态条与禁用输入框两处共用。
+			quickClaimLabel() {
+				if (this.claimIsPublic) return this.claimLoading ? '认领中…' : '一键认领'
+				if (this.transferApplying) return '申请中…'
+				return this.myTransfer && this.myTransfer.status === 0 ? '已申请，等待响应' : '申请转接'
+			},
+			quickClaimDisabled() {
+				if (this.claimIsPublic) return this.claimLoading
+				return this.transferApplying || !!(this.myTransfer && this.myTransfer.status === 0)
+			},
 			incomingRemain() { return this.transferRemainOf(this.incomingTransfer) },
 			myTransferRemain() { return this.transferRemainOf(this.myTransfer) },
 			incomingTargetName() {
@@ -945,6 +963,12 @@
 				} finally {
 					this.transferApplying = false
 				}
+			},
+			// 快捷入口统一分发: 公海=认领, 他人服务中=申请转接; 与「会话操作」弹层同一方法
+			onQuickClaim() {
+				if (this.quickClaimDisabled) return
+				if (this.claimIsPublic) this.claimSession()
+				else this.applyTransfer()
 			},
 			async handleTransfer(action) {
 				const t = this.incomingTransfer
@@ -1809,8 +1833,15 @@
 	.claim-btn { flex-shrink: 0; padding: 8rpx 20rpx; font-size: calc(var(--fs-caption) + 2rpx); color: $gf-ink-2; border: 1rpx solid $gf-line; border-radius: 8rpx; }
 	.claim-btn.primary { color: $gf-paper; background: $gf-cinnabar; border-color: $gf-cinnabar; }
 	.claim-btn.danger { color: #c0463a; border-color: rgba(192, 70, 58, 0.5); background: rgba(192, 70, 58, 0.06); }
+	.claim-btn.disabled { opacity: 0.5; }
 	.tool-row.locked { opacity: 0.45; }
 	.msg-input.locked { color: $gf-ink-3; background: rgba(58, 74, 82, 0.02); }
+	/* 锁定时输入框位置的快捷接手视图（替换原生 textarea，规避原生组件层级） */
+	.input-claim-overlay {
+		display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8rpx;
+		min-height: 72rpx; background: rgba(58, 74, 82, 0.02); border-style: dashed;
+	}
+	.input-claim-hint { font-size: var(--fs-caption); color: $gf-ink-3; }
 
 	/* ===== 按钮收纳: 头部状态标签 / 消息更多入口 / 弹层菜单 ===== */
 	.ch-claim-tag {
