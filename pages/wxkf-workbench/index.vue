@@ -173,6 +173,11 @@
 									<text class="c-name-remark">{{ c.remark || c.nickname || '访客' }}</text>
 									<text v-if="showNick(c)" class="c-name-nick">（{{ c.nickname }}）</text>
 								</view>
+								<!-- 客户渠道标记: 未读角标左侧, 点图标直接改渠道; 图片由后端 base64 返回 -->
+								<view v-if="channels.length" class="chan-badge" @click.stop="openChannel(c)">
+									<image v-if="channelOf(c.channel_id)" class="chan-img" :src="channelOf(c.channel_id).icon" mode="aspectFill"></image>
+									<text v-else class="chan-empty">+</text>
+								</view>
 								<text v-if="c.unread > 0" class="c-unread">{{ c.unread > 99 ? '99+' : c.unread }}</text>
 							</view>
 							<text class="c-preview">{{ c.last_msg_content || '暂无消息' }}</text>
@@ -211,6 +216,25 @@
 				<view class="ctx-item" @click="onClickAddRemark">添加 / 编辑备注</view>
 				<view class="ctx-item" @click="toggleAutoReply(menuCustomer)">{{ menuCustomer && menuCustomer.auto_reply === false ? '开启自动回复' : '关闭自动回复' }}</view>
 				<view class="ctx-item" @click="openOrderStatus(menuCustomer)">标记订单状态</view>
+				<view v-if="channels.length" class="ctx-item" @click="openChannel(menuCustomer)">标记来源渠道</view>
+			</view>
+		</view>
+
+		<!-- 客户渠道选择弹层(图标+名称, 4渠道+清除) -->
+		<view v-if="channelVisible" class="gf-mask" @click="channelVisible = false">
+			<view class="gf-sheet" @click.stop>
+				<view class="gf-sheet-hd"><text>标记来源渠道</text><text class="gf-sheet-x" @click="channelVisible = false">✕</text></view>
+				<scroll-view scroll-y class="gf-sheet-bd">
+					<view class="chan-opt" @click="chooseChannel({ id: 0, name: '清除标记' })">
+						<text class="chan-opt-empty">清除标记</text>
+					</view>
+					<view v-for="ch in channels" :key="ch.id" class="chan-opt"
+						:class="{ on: channelCustomer && Number(channelCustomer.channel_id || 0) === Number(ch.id) }"
+						@click="chooseChannel(ch)">
+						<image class="chan-opt-img" :src="ch.icon" mode="aspectFill"></image>
+						<text class="chan-opt-name">{{ ch.name }}</text>
+					</view>
+				</scroll-view>
 			</view>
 		</view>
 
@@ -299,7 +323,8 @@
 
 <script>
 	import {
-		getSessionList, readAllSessions, setAutoReply, setOrderStatus, setCustomerRemark, searchGlobal
+		getSessionList, readAllSessions, setAutoReply, setOrderStatus, setCustomerRemark, searchGlobal,
+		getKfChannelList, setCustomerChannel
 	} from '@/api/wxkf'
 	import {
 		backToEntry,
@@ -344,6 +369,11 @@
 				fontScaleVisible: false,
 				autoReplyPending: {},
 				orderStatusPending: {},
+				// 客户渠道字典(会话列表项渠道标记): 进页面拉一次, 图标 base64 由后端返回
+				channels: [],
+				channelVisible: false,
+				channelCustomer: null,
+				channelPending: {},
 				// 运营公告静态文案（后台 index.vue 原样迁移）
 				redLines: [
 					'引导站外：私发微信/企微、群二维码、外网链接、收款码，引导脱离平台交易、私下转账',
@@ -365,6 +395,7 @@
 		},
 		onLoad() {
 			this.load()
+			this.loadChannels()
 			this.timer = setInterval(() => this.load(true), 10000)
 		},
 		onShow() {
@@ -396,6 +427,7 @@
 						const o = {}
 						if (old && this.autoReplyPending[it.external_userid]) o.auto_reply = old.auto_reply
 						if (old && this.orderStatusPending[it.external_userid]) o.order_check_status = old.order_check_status
+						if (old && this.channelPending[it.external_userid]) o.channel_id = old.channel_id
 						return Object.assign({}, it, o)
 					})
 				} catch (e) {
@@ -514,6 +546,46 @@
 					c.order_check_status = prev // 失败回滚
 				} finally {
 					setTimeout(() => { delete this.orderStatusPending[c.external_userid] }, 2000)
+				}
+			},
+			// ===== 客户渠道(会话列表项来源渠道标记) =====
+			// 权限口径: uni 端登录态不携带 btnroles, 入口对所有客服管理员开放,
+			// 真正鉴权由后端 RBAC 按 /admin/wxkf/session/channel(9297节点)兜底, 无权限者点击后端拒绝并 toast。
+			channelOf(id) {
+				const n = Number(id || 0)
+				return this.channels.find((ch) => Number(ch.id) === n) || null
+			},
+			async loadChannels() {
+				try {
+					const res = await getKfChannelList()
+					this.channels = (res && res.items) || []
+				} catch (e) {
+					this.channels = []
+				}
+			},
+			openChannel(c) {
+				this.menuVisible = false
+				this.channelCustomer = c
+				this.channelVisible = true
+			},
+			// 设置客户渠道: 乐观更新 + 失败回滚; id=0 为清除标记
+			async chooseChannel(ch) {
+				const c = this.channelCustomer
+				this.channelVisible = false
+				if (!c || this.channelPending[c.external_userid]) return
+				const ext = c.external_userid
+				const prev = Number(c.channel_id || 0)
+				const next = Number(ch.id || 0)
+				if (prev === next) return
+				c.channel_id = next
+				this.channelPending[ext] = true
+				try {
+					await setCustomerChannel({ external_userid: ext, channel_id: next })
+					uni.showToast({ title: next === 0 ? '已清除渠道标记' : '已设为：' + (ch.name || next), icon: 'none' })
+				} catch (e) {
+					c.channel_id = prev // 失败回滚(含后端无 9297 权限)
+				} finally {
+					setTimeout(() => { delete this.channelPending[ext] }, 2000)
 				}
 			},
 			async readAll() {
@@ -746,6 +818,14 @@
 		flex-shrink: 0; min-width: 34rpx; height: 34rpx; line-height: 34rpx; text-align: center;
 		padding: 0 8rpx; font-size: var(--fs-caption); color: #fdf6e6; background: $gf-cinnabar; border-radius: 999rpx;
 	}
+	/* 客户渠道标记(未读角标左侧): 有渠道显示图标, 未设置显示 + 号, 点击弹出选择 */
+	.chan-badge {
+		flex-shrink: 0; width: 40rpx; height: 40rpx; border-radius: 50%; overflow: hidden;
+		display: flex; align-items: center; justify-content: center;
+		background: rgba(58, 74, 82, 0.06); border: 1rpx solid $gf-line;
+	}
+	.chan-img { width: 100%; height: 100%; display: block; }
+	.chan-empty { font-size: 26rpx; line-height: 1; color: $gf-ink-3; }
 	.c-preview { display: block; margin-top: 8rpx; font-size: calc(var(--fs-caption) + 2rpx); color: $gf-ink-3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.c-time { flex-shrink: 0; font-size: calc(var(--fs-caption) - 1rpx); color: $gf-ink-3; }
 	.c-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10rpx; margin-top: 16rpx; }
@@ -770,6 +850,17 @@
 	/* 订单状态选择 */
 	.os-item { padding: 18rpx 20rpx; margin-bottom: 8rpx; border: 1rpx solid $gf-line-soft; border-radius: 8rpx; }
 	.os-item.on { border-color: $gf-cinnabar; background: rgba(178, 58, 46, 0.05); }
+
+	/* 客户渠道选择 */
+	.chan-opt {
+		display: flex; align-items: center; gap: 16rpx;
+		padding: 16rpx 20rpx; margin-bottom: 8rpx;
+		border: 1rpx solid $gf-line-soft; border-radius: 8rpx;
+	}
+	.chan-opt.on { border-color: $gf-cinnabar; background: rgba(178, 58, 46, 0.05); }
+	.chan-opt-img { width: 48rpx; height: 48rpx; flex-shrink: 0; border-radius: 8rpx; display: block; }
+	.chan-opt-empty { width: 48rpx; flex-shrink: 0; text-align: center; font-size: 26rpx; color: $gf-ink-3; }
+	.chan-opt-name { font-size: var(--fs-body); color: $gf-ink; }
 
 	/* 全局搜索 */
 	.sheet-wide { width: calc(100% - 40rpx); }

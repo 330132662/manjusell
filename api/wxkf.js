@@ -69,6 +69,12 @@ export const setAutoReply = (params) => post(`${P}/session/autoReply`, params)
 export const setOrderStatus = (params) => post(`${P}/session/orderStatus`, params)
 export const setCustomerRemark = (params) => post(`${P}/session/remark`, params)
 
+// 客户渠道：字典(含图标 base64) + 设置客户渠道
+// 字典 GET /wxkf/channel/list → { items: [{ id, name, icon(data:image/png;base64,...), sort, status }] }
+export const getKfChannelList = () => get(`${P}/channel/list`)
+// channel_id: 0=清除 1=微信 2=抖音 3=小红书 4=视频号
+export const setCustomerChannel = (params) => post(`${P}/session/channel`, params)
+
 // 手动全量同步 → { fetched }
 export const manualSync = () => post(`${P}/session/manualSync`)
 
@@ -186,6 +192,8 @@ export default {
 	setAutoReply,
 	setOrderStatus,
 	setCustomerRemark,
+	getKfChannelList,
+	setCustomerChannel,
 	manualSync,
 	getSessionOrders,
 	getServicerList,
