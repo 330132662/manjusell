@@ -35,13 +35,15 @@
 
 					<!-- 小程序端不用 v-html / rich-text，统一交给 mp-html 渲染。
 					     use-anchor 必须开启：mp-html 默认会丢弃标签上的 id，开启后注入的标题 id 才会保留，
-					     才能用选择器查到标题节点、做位置采集和锚点跳转。 -->
+					     才能用选择器查到标题节点、做位置采集和锚点跳转。
+					     selectable="force"：开启系统原生长按选择与复制；force 会同时让 mp-html 在
+					     iOS 微信端给 text 节点强制加 user-select，避免 scroll-view 内长按无效。 -->
 					<mp-html
 						v-else
 						ref="htmlRef"
 						:content="html"
 						:set-title="false"
-						selectable
+						selectable="force"
 						scroll-table
 						use-anchor
 						@load="onHtmlLoad"
@@ -97,7 +99,7 @@
  * （微信「SelectQuery 隔离」），量出来是 null，位置缓存全空 → 点大纲纹丝不动。
  * 所以查询作用域必须 .in() 收敛到 mp-html 组件内，这也正是 mp-html 自己做锚点跳转的写法。
  */
-import { ref, nextTick, onBeforeUnmount } from 'vue'
+import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { onLoad, onBackPress } from '@dcloudio/uni-app'
 import { getArticleDetail } from '@/api/article'
 import { buildArticleToc, buildTocTree, findActiveIndex } from '@/utils/article-toc'
@@ -423,7 +425,42 @@ async function onTocSelect(id) {
 	activeId.value = id
 }
 
+// ===================== 原生复制反馈 =====================
+/**
+ * 正文由 mp-html 的 selectable="force" 开启系统原生长按选择与复制。
+ * H5 / App 端：用户点系统菜单「复制」或按 Ctrl+C 时，webview 会派发 copy 事件，
+ * 这里据此给出「已复制」反馈；小程序端系统菜单完全由微信处理，JS 既拿不到选区
+ * 也收不到复制事件，因此不做自定义反馈，复制内容由系统选区保证准确。
+ *
+ * 只在选区锚点落在正文容器内才提示，避免复制其它区域内容时误报。
+ */
+// #ifdef H5 || APP-PLUS
+let copyToastTimer = null
+function onNativeCopy() {
+	try {
+		const selection = typeof window.getSelection === 'function' ? window.getSelection() : null
+		if (!selection || selection.isCollapsed) return
+		if (!String(selection.toString() || '').trim()) return
+		const root = htmlRef.value && (htmlRef.value.$el || htmlRef.value)
+		if (!root || typeof root.contains !== 'function') return
+		if (!selection.anchorNode || !root.contains(selection.anchorNode)) return
+		if (copyToastTimer) clearTimeout(copyToastTimer)
+		// 让一拍，避免 toast 抢在选中态消失前把选区清掉
+		copyToastTimer = setTimeout(() => {
+			copyToastTimer = null
+			uni.showToast({ title: '已复制', icon: 'none', duration: 1500 })
+		}, 0)
+	} catch (e) {}
+}
+// #endif
+
 // ===================== 生命周期 =====================
+onMounted(() => {
+	// #ifdef H5 || APP-PLUS
+	if (typeof document !== 'undefined') document.addEventListener('copy', onNativeCopy)
+	// #endif
+})
+
 onLoad((query) => {
 	articleId.value = String((query && query.id) || '').trim()
 	load()
@@ -440,6 +477,11 @@ onBeforeUnmount(() => {
 	if (scrollTimer) clearTimeout(scrollTimer)
 	scrollTimer = null
 	offsets = []
+	// #ifdef H5 || APP-PLUS
+	if (typeof document !== 'undefined') document.removeEventListener('copy', onNativeCopy)
+	if (copyToastTimer) clearTimeout(copyToastTimer)
+	copyToastTimer = null
+	// #endif
 })
 </script>
 
