@@ -75,6 +75,14 @@ export const getKfChannelList = () => get(`${P}/channel/list`)
 // channel_id: 0=清除 1=微信 2=抖音 3=小红书 4=视频号
 export const setCustomerChannel = (params) => post(`${P}/session/channel`, params)
 
+// ===================== 客户「是否付费」（与后台 /system/paid-access 同一套接口）=====
+// 2026-12-11 起鉴权口径为「付费即全通」：默认所有接口只要付费都可访问，
+// 故 uni 端只做付费开关，不做接口授权留档（auth/* 接口暂不接入）。
+// 付费标记真源 gf_wxchannel_kf_user_map.is_paid，身份键 external_userid，
+// user_id 仅作审计兼容参数。会话列表 session/list 已按 external_userid 注入 is_paid。
+export const grantPaidStatus = (params) => post('/admin/paid/status/grant', params)
+export const revokePaidStatus = (params) => post('/admin/paid/status/revoke', params)
+
 // 手动全量同步 → { fetched }
 export const manualSync = () => post(`${P}/session/manualSync`)
 
@@ -194,6 +202,8 @@ export default {
 	setCustomerRemark,
 	getKfChannelList,
 	setCustomerChannel,
+	grantPaidStatus,
+	revokePaidStatus,
 	manualSync,
 	getSessionOrders,
 	getServicerList,

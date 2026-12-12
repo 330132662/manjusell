@@ -394,6 +394,11 @@
 					<text v-if="extVideos.length" class="kf-sheet-badge">{{ extVideos.length }}</text>
 					<text class="kf-sheet-go">›</text>
 				</view>
+				<!-- 是否付费：与后台客服工作台同一套 grant/revoke 接口；付费即全通，不做接口授权留档 -->
+				<view class="kf-sheet-item" @click.stop>
+					<text class="kf-sheet-ico gold">￥</text><text class="kf-sheet-t">是否付费</text>
+					<switch class="kf-sheet-switch" :checked="isPaid" :disabled="paidPending" color="#b23a2e" @change="togglePaid" />
+				</view>
 			</view>
 		</view>
 
@@ -528,6 +533,7 @@
 		takeoverSession, getServicerList, getSessionOrders, manualSync,
 		getQuickReplyList, sendQuickReply, getCustomerProfile, analyzeCustomerProfile, analyzeVoice, mediaGetUrl,
 		saveKnowledge, setAutoReply, setCustomerRemark,
+		grantPaidStatus, revokePaidStatus,
 		getCustomerVideos, getVideoAnalysis, analyzeVideo,
 		unreadSession, claimKfSession, releaseKfSession, applyKfTransfer, getKfTransferPending, handleKfTransfer
 	} from '@/api/wxkf'
@@ -551,6 +557,9 @@
 				remark: '',
 				autoReply: true,
 				autoReplyPending: false,
+				// 客户「是否付费」：真源 gf_wxchannel_kf_user_map.is_paid，由 session/list 注入
+				isPaid: false,
+				paidPending: false,
 				remarkVisible: false,
 				remarkText: '',
 				remarkSaving: false,
@@ -1387,6 +1396,7 @@
 					if (c.nickname) this.nickname = c.nickname
 					// 轮询时保留用户正在操作/乐观更新的开关值
 					if (!this.autoReplyPending) this.autoReply = c.auto_reply !== false
+					if (!this.paidPending) this.isPaid = c.is_paid === 1
 				} catch (e) {
 				}
 			},
@@ -1405,6 +1415,38 @@
 					this.autoReply = prev // 失败回滚
 				} finally {
 					setTimeout(() => { this.autoReplyPending = false }, 2000)
+				}
+			},
+			/** 是否付费：与后台 /system/paid-access 复用 grant/revoke；付费即全通，不做接口授权留档 */
+			async togglePaid(e) {
+				if (this.paidPending || !this.externalUserId) return
+				const prev = this.isPaid
+				const next = e && e.detail && typeof e.detail.value === 'boolean' ? e.detail.value : !prev
+				this.isPaid = next
+				this.paidPending = true
+				const memberId = Number((this.currentClaim && this.currentClaim.member_id) || 0)
+				const remark = `客服工作台uni-${this.externalUserId}`
+				try {
+					if (next) {
+						await grantPaidStatus({
+							external_userid: this.externalUserId,
+							user_id: memberId,
+							is_paid: 1,
+							source: 'manual',
+							remark
+						})
+					} else {
+						await revokePaidStatus({
+							external_userid: this.externalUserId,
+							user_id: memberId,
+							remark
+						})
+					}
+					uni.showToast({ title: next ? '已开通付费权益' : '已关闭付费权益', icon: 'none' })
+				} catch (err) {
+					this.isPaid = prev // 失败回滚（含后端无 paid 权限）
+				} finally {
+					setTimeout(() => { this.paidPending = false }, 2000)
 				}
 			},
 			openRemark() {
@@ -1889,4 +1931,5 @@
 	}
 	.kf-sheet-dot { flex-shrink: 0; font-size: var(--fs-caption); color: #3f7a58; }
 	.kf-sheet-go { flex-shrink: 0; font-size: var(--fs-subtitle); color: $gf-ink-3; }
+	.kf-sheet-switch { flex-shrink: 0; }
 </style>

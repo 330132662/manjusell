@@ -185,6 +185,8 @@
 						<text class="c-time">{{ shortTime(c.last_msg_time) }}</text>
 					</view>
 					<view class="c-foot">
+						<!-- 付费标记真源 gf_wxchannel_kf_user_map.is_paid，按 external_userid 由 session/list 注入 -->
+						<text v-if="c.is_paid === 1" class="gf-tag gf-tag-gold">已付费</text>
 						<text v-if="c.claim_status !== undefined" class="gf-tag" :class="claimTagClass(c)">{{ claimTagText(c) }}</text>
 						<text v-if="c.session_count > 1" class="gf-tag gf-tag-ink">{{ c.session_count }} 个会话</text>
 						<text v-if="c.auto_reply === false" class="gf-tag gf-tag-gray">自动回复已关</text>
@@ -216,6 +218,7 @@
 				<view class="ctx-item" @click="onClickAddRemark">添加 / 编辑备注</view>
 				<view class="ctx-item" @click="toggleAutoReply(menuCustomer)">{{ menuCustomer && menuCustomer.auto_reply === false ? '开启自动回复' : '关闭自动回复' }}</view>
 				<view class="ctx-item" @click="openOrderStatus(menuCustomer)">标记订单状态</view>
+				<view class="ctx-item" @click="togglePaid(menuCustomer)">{{ menuCustomer && menuCustomer.is_paid === 1 ? '关闭付费权益' : '开通付费权益' }}</view>
 				<view v-if="channels.length" class="ctx-item" @click="openChannel(menuCustomer)">标记来源渠道</view>
 			</view>
 		</view>
@@ -324,7 +327,7 @@
 <script>
 	import {
 		getSessionList, readAllSessions, setAutoReply, setOrderStatus, setCustomerRemark, searchGlobal,
-		getKfChannelList, setCustomerChannel
+		getKfChannelList, setCustomerChannel, grantPaidStatus, revokePaidStatus
 	} from '@/api/wxkf'
 	import {
 		backToEntry,
@@ -374,6 +377,8 @@
 				channelVisible: false,
 				channelCustomer: null,
 				channelPending: {},
+				// 客户「是否付费」开关：真源 gf_wxchannel_kf_user_map.is_paid，会话列表已注入 is_paid
+				paidPending: {},
 				// 运营公告静态文案（后台 index.vue 原样迁移）
 				redLines: [
 					'引导站外：私发微信/企微、群二维码、外网链接、收款码，引导脱离平台交易、私下转账',
@@ -427,8 +432,9 @@
 						const o = {}
 						if (old && this.autoReplyPending[it.external_userid]) o.auto_reply = old.auto_reply
 						if (old && this.orderStatusPending[it.external_userid]) o.order_check_status = old.order_check_status
-						if (old && this.channelPending[it.external_userid]) o.channel_id = old.channel_id
-						return Object.assign({}, it, o)
+					if (old && this.channelPending[it.external_userid]) o.channel_id = old.channel_id
+					if (old && this.paidPending[it.external_userid]) o.is_paid = old.is_paid
+					return Object.assign({}, it, o)
 					})
 				} catch (e) {
 				} finally {
@@ -586,6 +592,44 @@
 					c.channel_id = prev // 失败回滚(含后端无 9297 权限)
 				} finally {
 					setTimeout(() => { delete this.channelPending[ext] }, 2000)
+				}
+			},
+			// ===== 客户「是否付费」开关 =====
+			// 与后台 /system/paid-access、客服工作台/客户列表复用同一套开通/停用接口；
+			// 2026-12-11 起「付费即全通」，不做接口授权留档。后端 RBAC 按
+			// /admin/paid/status/grant|revoke 兜底，无权限者返回业务错误并 toast。
+			// 乐观更新 + 失败回滚，轮询期间保留本地值避免闪回。
+			async togglePaid(c) {
+				this.menuVisible = false
+				if (!c) return
+				const ext = c.external_userid
+				if (!ext || this.paidPending[ext]) return
+				const prev = c.is_paid === 1
+				const next = !prev
+				c.is_paid = next ? 1 : 0
+				this.paidPending[ext] = true
+				const remark = `客服工作台uni-${ext}`
+				try {
+					if (next) {
+						await grantPaidStatus({
+							external_userid: ext,
+							user_id: Number(c.member_id || 0),
+							is_paid: 1,
+							source: 'manual',
+							remark
+						})
+					} else {
+						await revokePaidStatus({
+							external_userid: ext,
+							user_id: Number(c.member_id || 0),
+							remark
+						})
+					}
+					uni.showToast({ title: next ? '已开通付费权益' : '已关闭付费权益', icon: 'none' })
+				} catch (e) {
+					c.is_paid = prev ? 1 : 0 // 失败回滚（含后端无 paid 权限）
+				} finally {
+					setTimeout(() => { delete this.paidPending[ext] }, 2000)
 				}
 			},
 			async readAll() {
