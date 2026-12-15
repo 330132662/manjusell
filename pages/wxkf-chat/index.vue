@@ -70,7 +70,7 @@
 		<!-- 会话内搜索 -->
 		<view class="msg-search">
 			<text class="search-ico">🔍</text>
-			<input class="msg-search-input" v-model="contentKeyword" placeholder="搜索本客户消息" placeholder-class="ph" />
+			<input class="msg-search-input" v-model="contentKeyword" placeholder="搜索本客户消息" placeholder-class="ph" :adjust-position="false" />
 			<text v-if="contentKeyword" class="search-clear" @click="contentKeyword = ''">✕</text>
 		</view>
 
@@ -157,8 +157,8 @@
 			</view>
 		</scroll-view>
 
-		<!-- 输入区 -->
-		<view class="chat-foot">
+		<!-- 输入区：keyboardHeight 由 uni.onKeyboardHeightChange 实时下发，动态抬高整个输入栏 -->
+		<view class="chat-foot" :style="chatFootStyle">
 			<!-- 发件队列 -->
 			<view v-if="outbox.length" class="outbox">
 				<view v-for="task in outbox" :key="task.id" class="outbox-item">
@@ -211,7 +211,7 @@
 			<!-- 输入框：锁定时用同位置视图替换原生 textarea（原生组件层级盖不住覆盖层），就地一键接手 -->
 			<view class="input-row">
 				<textarea v-if="canSend" class="msg-input" v-model="inputText"
-					placeholder="输入消息…" placeholder-class="ph" :auto-height="true" />
+					placeholder="输入消息…" placeholder-class="ph" :auto-height="true" :adjust-position="false" />
 				<view v-else class="msg-input input-claim-overlay" @click="onQuickClaim">
 					<text class="claim-btn primary" :class="{ disabled: quickClaimDisabled }">
 						{{ claimIsPublic ? '一键认领会话' : '申请转接接手' }}
@@ -582,6 +582,8 @@
 				recallEnabled: false,
 				inputText: '',
 				sending: false,
+				// 键盘高度(px)：由 uni.onKeyboardHeightChange 实时下发，用于把输入栏顶到键盘之上
+				keyboardHeight: 0,
 				contentKeyword: '',
 				scrollAnchor: '',
 				timer: null,
@@ -626,6 +628,20 @@
 				this.activeKey = ALL_KEY
 				this.contentKeyword = ''
 			}
+			// 键盘高度监听：拉起/收起时动态抬高/复原输入栏。
+			// textarea 与搜索 input 均已设 adjust-position=false，避免微信自带推页与本机制叠加造成跳动。
+			this._kbOpen = false
+			this._onKeyboardHeightChange = (res) => {
+				const h = Number((res && res.height) || 0)
+				this.keyboardHeight = h > 0 ? h : 0
+				const open = h > 0
+				if (open && !this._kbOpen) {
+					// 键盘弹起后消息区收缩，滚到底部保持最新消息可见
+					this.$nextTick(() => this.scrollToBottom())
+				}
+				this._kbOpen = open
+			}
+			uni.onKeyboardHeightChange(this._onKeyboardHeightChange)
 			this.loadMessages()
 			this.loadCustomer()
 			this.timer = setInterval(() => {
@@ -644,9 +660,22 @@
 			if (this.transferTimer) clearInterval(this.transferTimer)
 			this.timer = null
 			this.transferTimer = null
+			if (this._onKeyboardHeightChange) {
+				uni.offKeyboardHeightChange(this._onKeyboardHeightChange)
+				this._onKeyboardHeightChange = null
+			}
 			this.stopVoice()
 		},
 		computed: {
+			/**
+			 * 输入区底部内边距：把键盘高度叠加到原有 safe-area 之上。
+			 * 页面根节点是 height:100vh + overflow:hidden 的 flex 列布局，iOS 微信拉起键盘时
+			 * 100vh 不会收缩，靠 textarea 自带 adjust-position 推页在此布局下失效；
+			 * 这里用键盘高度主动抬高 .chat-foot，保证输入框/发送按钮始终在键盘之上。
+			 */
+			chatFootStyle() {
+				return 'padding-bottom: calc(12rpx + env(safe-area-inset-bottom) + ' + this.keyboardHeight + 'px)'
+			},
 			shortId() {
 				const id = this.externalUserId || ''
 				return id.length > 8 ? id.slice(0, 4) + '…' + id.slice(-4) : id
