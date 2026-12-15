@@ -176,8 +176,8 @@
 						<view class="c-mid">
 							<view class="c-name-row">
 								<view class="c-name">
-									<text class="c-name-remark">{{ c.remark || c.nickname || '访客' }}</text>
-									<text v-if="showNick(c)" class="c-name-nick">（{{ c.nickname }}）</text>
+									<text class="c-name-nick">{{ c.nickname || briefRemark(c.remark) || '访客' }}</text>
+									<text v-if="showRemark(c)" class="c-name-remark">（{{ briefRemark(c.remark) }}）</text>
 								</view>
 								<!-- 客户渠道标记: 未读角标左侧, 点图标直接改渠道; 图片由后端 base64 返回 -->
 								<view v-if="channels.length" class="chan-badge" @click.stop="openChannel(c)">
@@ -208,8 +208,10 @@
 		<!-- 客户备注弹窗 -->
 		<view v-if="remarkVisible" class="gf-mask" @click="remarkVisible = false">
 			<view class="gf-sheet" @click.stop>
-				<view class="gf-sheet-hd"><text>客户备注</text><text class="gf-sheet-x" @click="remarkVisible = false">✕</text></view>
+				<view class="gf-sheet-hd"><text>客户备注 · 完整</text><text class="gf-sheet-x" @click="remarkVisible = false">✕</text></view>
 				<view class="gf-sheet-bd">
+					<text class="remark-full-label">当前完整备注</text>
+					<text class="remark-full-text">{{ remarkCustomer && remarkCustomer.remark ? remarkCustomer.remark : '（暂无备注）' }}</text>
 					<textarea class="gf-textarea" v-model="remarkText" placeholder="填写备注，留空清除" placeholder-class="ph" />
 				</view>
 				<view class="gf-sheet-ft">
@@ -539,8 +541,14 @@
 				if (!s) return ''
 				return s.indexOf('http://') === 0 ? 'https://' + s.slice(7) : s
 			},
-			/** 备注后是否仍需展示微信昵称：两者都存在且不一致时展示，避免重复 */
-			showNick(c) {
+			/** 会话列表备注最多显示 5 个字，超出省略；完整备注在长按菜单「编辑备注」里查看 */
+			briefRemark(remark) {
+				const s = (remark || '').trim()
+				if (!s) return ''
+				return s.length > 5 ? s.slice(0, 5) + '…' : s
+			},
+			/** 昵称在前、备注在后：两者都存在且不一致时才附带备注，避免重复 */
+			showRemark(c) {
 				return !!(c && c.remark && c.nickname && c.remark !== c.nickname)
 			},
 			avatarColor(c) {
@@ -936,8 +944,8 @@
 	.c-mid { flex: 1; min-width: 0; }
 	.c-name-row { display: flex; align-items: center; gap: 12rpx; }
 	.c-name { flex: 1; min-width: 0; font-size: var(--fs-body); font-weight: 600; color: $gf-ink; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-	.c-name-remark { color: $gf-ink; }
-	.c-name-nick { margin-left: 6rpx; font-size: calc(var(--fs-caption) + 2rpx); font-weight: 400; color: $gf-ink-3; }
+	.c-name-nick { color: $gf-ink; }
+	.c-name-remark { margin-left: 6rpx; font-size: calc(var(--fs-caption) + 2rpx); font-weight: 400; color: $gf-ink-3; }
 	.c-unread {
 		flex-shrink: 0; min-width: 34rpx; height: 34rpx; line-height: 34rpx; text-align: center;
 		padding: 0 8rpx; font-size: var(--fs-caption); color: #fdf6e6; background: $gf-cinnabar; border-radius: 999rpx;
@@ -958,6 +966,8 @@
 	/* 备注弹窗 */
 	.gf-sheet { width: 84vw; }
 	.gf-sheet-bd { padding: 10rpx 0 20rpx; }
+	.remark-full-label { display: block; margin-bottom: 6rpx; font-size: var(--fs-caption); color: $gf-ink-3; }
+	.remark-full-text { display: block; margin-bottom: 18rpx; font-size: var(--fs-body); line-height: 1.5; color: $gf-ink; word-break: break-all; }
 	.gf-sheet-ft { display: flex; gap: 16rpx; }
 	.gf-sheet-ft .gf-btn { flex: 1; }
 
