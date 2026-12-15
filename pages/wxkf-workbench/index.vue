@@ -6,7 +6,7 @@
 			<view class="gf-back" @click="goBack">‹</view>
 			<view class="gf-topbar-mid">
 				<text class="gf-title">客服工作台</text>
-				<text class="gf-subtitle">会话列表 · {{ customers.length }} 位客户</text>
+				<text class="gf-subtitle">会话列表 · {{ sessionTotal }} 位客户</text>
 			</view>
 			<view class="topbar-holder">
 				<view class="more-btn" @click="toggleMore">···</view>
@@ -142,7 +142,7 @@
 		<view class="action-bar">
 			<view class="search-wrap">
 				<text class="search-ico">🔍</text>
-				<input class="search-input" v-model="nicknameKeyword" placeholder="搜索昵称 / ID" placeholder-class="ph" />
+				<input class="search-input" v-model="nicknameKeyword" placeholder="搜索昵称 / ID" placeholder-class="ph" confirm-type="search" @input="onSearchInput" @confirm="applySearch" />
 			</view>
 			<view class="action-icons">
 				<!-- 通知状态常驻; 搜索/全部已读/刷新收进「操作」弹层 -->
@@ -151,16 +151,22 @@
 			</view>
 		</view>
 
-		<scroll-view scroll-y class="gf-scroll" refresher-enabled :refresher-triggered="refreshing" @refresherrefresh="onPullRefresh">
+		<view class="session-filter-row">
+			<view class="filter-tab" :class="{ on: !onlyMine }" @click="setOnlyMine(false)">全部会话</view>
+			<view class="filter-tab" :class="{ on: onlyMine }" @click="setOnlyMine(true)">我接待中</view>
+			<text class="filter-total">{{ sessionTotal }} 位</text>
+		</view>
+
+		<scroll-view scroll-y class="gf-scroll" refresher-enabled :refresher-triggered="refreshing" @refresherrefresh="onPullRefresh" @scrolltolower="loadMore">
 			<view class="gf-pad list-pad">
 				<view v-if="loading && !customers.length" class="gf-state">
 					<text class="gf-state-text">加载中…</text>
 				</view>
-				<view v-else-if="!filteredCustomers.length" class="gf-state">
+				<view v-else-if="!customers.length" class="gf-state">
 					<text class="gf-state-ico">💬</text>
-					<text class="gf-state-text">{{ nicknameKeyword ? '未找到客户' : '暂无会话' }}</text>
+					<text class="gf-state-text">{{ nicknameKeyword ? '未找到客户' : (onlyMine ? '暂无我接待的会话' : '暂无会话') }}</text>
 				</view>
-				<view v-else class="gf-card customer-card" v-for="c in filteredCustomers" :key="c.external_userid"
+				<view v-else class="gf-card customer-card" v-for="c in customers" :key="c.external_userid"
 					@click="openChat(c)" @longpress="openCustomerMenu(c)">
 					<view class="c-head">
 						<view class="c-avatar" :style="{ background: avatarUrl(c) ? 'transparent' : avatarColor(c) }">
@@ -194,6 +200,8 @@
 						<text class="c-admin">{{ c.last_msg_admin_name || c.last_admin_name || '' }}</text>
 					</view>
 				</view>
+				<view v-if="loadingMore" class="list-state">加载中…</view>
+				<view v-else-if="!hasMore" class="list-state">没有更多了</view>
 			</view>
 		</scroll-view>
 
@@ -345,6 +353,15 @@
 		data() {
 			return {
 				customers: [],
+				sessionPage: 1,
+				sessionPageSize: 20,
+				sessionTotal: 0,
+				hasMore: false,
+				loadingMore: false,
+				onlyMine: false,
+				appliedKeyword: '',
+				loadSeq: 0,
+				searchTimer: null,
 				loading: false,
 				refreshing: false,
 				nicknameKeyword: '',
@@ -399,51 +416,104 @@
 			}
 		},
 		onLoad() {
-			this.load()
 			this.loadChannels()
-			this.timer = setInterval(() => this.load(true), 10000)
 		},
 		onShow() {
 			this.load(true)
+			if (this.timer) clearInterval(this.timer)
+			this.timer = setInterval(() => this.load(true), 10000)
+		},
+		onHide() {
+			if (this.timer) clearInterval(this.timer)
+			this.timer = null
 		},
 		onUnload() {
 			if (this.timer) clearInterval(this.timer)
-		},
-		computed: {
-			filteredCustomers() {
-				const kw = (this.nicknameKeyword || '').trim().toLowerCase()
-				if (!kw) return this.customers
-				return this.customers.filter((c) =>
-					(c.nickname || '').toLowerCase().indexOf(kw) !== -1 ||
-					c.external_userid.toLowerCase().indexOf(kw) !== -1 ||
-					(c.remark || '').toLowerCase().indexOf(kw) !== -1
-				)
-			}
+			if (this.searchTimer) clearTimeout(this.searchTimer)
 		},
 		methods: {
+			// 服务端分页：搜索/筛选变化回到第一页；轮询只刷新当前已加载页，保留乐观值。
 			async load(silent = false) {
+				const seq = ++this.loadSeq
 				if (!silent) this.loading = true
 				try {
-					const res = await getSessionList()
-					const items = (res && res.items) || []
-					// 轮询时保留正在编辑的本地乐观值（自动回复/订单状态）
-					this.customers = items.map((it) => {
-						const old = this.customers.find((c) => c.external_userid === it.external_userid)
-						const o = {}
-						if (old && this.autoReplyPending[it.external_userid]) o.auto_reply = old.auto_reply
-						if (old && this.orderStatusPending[it.external_userid]) o.order_check_status = old.order_check_status
-					if (old && this.channelPending[it.external_userid]) o.channel_id = old.channel_id
-					if (old && this.paidPending[it.external_userid]) o.is_paid = old.is_paid
-					return Object.assign({}, it, o)
+					const res = await getSessionList({
+						page: this.sessionPage,
+						page_size: this.sessionPageSize,
+						keyword: this.appliedKeyword,
+						only_mine: this.onlyMine ? 1 : 0
 					})
+					if (seq !== this.loadSeq) return
+					const items = (res && res.items) || []
+					this.sessionTotal = Number((res && res.total) || 0)
+					// 最后一条被移出当前页时自动退一页，避免轮询后出现空白列表。
+					if (!items.length && this.sessionPage > 1) {
+						this.sessionPage--
+						return this.load(silent)
+					}
+					const oldMap = {}
+					this.customers.forEach((c) => { oldMap[c.external_userid] = c })
+					this.customers = items.map((it) => {
+						const old = oldMap[it.external_userid]
+						const local = {}
+						if (old && this.autoReplyPending[it.external_userid]) local.auto_reply = old.auto_reply
+						if (old && this.orderStatusPending[it.external_userid]) local.order_check_status = old.order_check_status
+						if (old && this.channelPending[it.external_userid]) local.channel_id = old.channel_id
+						if (old && this.paidPending[it.external_userid]) local.is_paid = old.is_paid
+						return Object.assign({}, it, local)
+					})
+					this.hasMore = this.sessionPage * this.sessionPageSize < this.sessionTotal
 				} catch (e) {
 				} finally {
-					this.loading = false
-					this.refreshing = false
+					if (seq === this.loadSeq) {
+						this.loading = false
+						this.refreshing = false
+					}
 				}
 			},
-			reload() { this.load() },
-			onPullRefresh() { this.refreshing = true; this.load() },
+			async loadMore() {
+				if (this.loading || this.loadingMore || !this.hasMore) return
+				const seq = this.loadSeq
+				this.loadingMore = true
+				try {
+					const res = await getSessionList({
+						page: this.sessionPage + 1,
+						page_size: this.sessionPageSize,
+						keyword: this.appliedKeyword,
+						only_mine: this.onlyMine ? 1 : 0
+					})
+					if (seq !== this.loadSeq) return
+					const items = (res && res.items) || []
+					const ids = new Set(this.customers.map((c) => c.external_userid))
+					this.customers = this.customers.concat(items.filter((c) => !ids.has(c.external_userid)))
+					this.sessionPage++
+					this.sessionTotal = Number((res && res.total) || this.sessionTotal)
+					this.hasMore = this.sessionPage * this.sessionPageSize < this.sessionTotal
+				} catch (e) {
+				} finally {
+					this.loadingMore = false
+				}
+			},
+			onSearchInput() {
+				if (this.searchTimer) clearTimeout(this.searchTimer)
+				this.searchTimer = setTimeout(() => this.applySearch(), 350)
+			},
+			applySearch() {
+				if (this.searchTimer) clearTimeout(this.searchTimer)
+				this.appliedKeyword = (this.nicknameKeyword || '').trim()
+				this.sessionPage = 1
+				this.customers = []
+				this.load()
+			},
+			setOnlyMine(value) {
+				if (this.onlyMine === value) return
+				this.onlyMine = value
+				this.sessionPage = 1
+				this.customers = []
+				this.load()
+			},
+			reload() { this.sessionPage = 1; this.load() },
+			onPullRefresh() { this.refreshing = true; this.reload() },
 			toggleTip() { this.tipExpanded = !this.tipExpanded },
 			shortTime(t) {
 				if (!t) return ''
@@ -546,8 +616,12 @@
 				c.order_check_status = next
 				this.orderStatusPending[c.external_userid] = true
 				try {
-					await setOrderStatus({ external_userid: c.external_userid, status: next })
-					uni.showToast({ title: next ? '已标记：' + opt.label : '已清除标记', icon: 'none' })
+				const res = await setOrderStatus({ external_userid: c.external_userid, status: next })
+				// 后端按退款状态联动付费权益，用服务端真值就地同步，避免开关显示滞后。
+				if (res && typeof res.is_paid !== 'undefined') c.is_paid = Number(res.is_paid) === 1 ? 1 : 0
+				const paidTip = res && res.paid_auto_synced
+					? (Number(res.is_paid) === 1 ? '，已自动开通付费' : '，已自动停用付费') : ''
+				uni.showToast({ title: (next ? '已标记：' + opt.label : '已清除标记') + paidTip, icon: 'none' })
 				} catch (e) {
 					c.order_check_status = prev // 失败回滚
 				} finally {
@@ -842,6 +916,12 @@
 		border-radius: 10rpx; background: $gf-card;
 	}
 	.act-btn.on { color: #fdf6e6; background: $gf-cinnabar; border-color: $gf-gold; }
+
+	.session-filter-row { flex-shrink: 0; display: flex; align-items: center; gap: 12rpx; padding: 0 28rpx 14rpx; }
+	.filter-tab { padding: 10rpx 22rpx; font-size: var(--fs-caption); color: $gf-ink-2; border: 1rpx solid $gf-line; border-radius: 999rpx; background: $gf-card; }
+	.filter-tab.on { color: $gf-paper; background: $gf-indigo; border-color: $gf-indigo; }
+	.filter-total { margin-left: auto; font-size: var(--fs-caption); color: $gf-ink-3; }
+	.list-state { padding: 24rpx 0; text-align: center; font-size: var(--fs-caption); color: $gf-ink-3; }
 
 	.list-pad { padding-top: 4rpx; }
 	.customer-card { padding: 22rpx 20rpx; }

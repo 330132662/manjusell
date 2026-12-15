@@ -57,6 +57,7 @@
 								class="gf-input captcha-input"
 								v-model="captchaText"
 								:maxlength="6"
+								type="number"
 								placeholder="请输入验证码"
 								placeholder-class="ph"
 							/>

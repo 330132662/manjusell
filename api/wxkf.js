@@ -14,10 +14,11 @@ const P = '/admin/wxkf'
 
 // ===================== 会话与消息 =====================
 
-// 会话列表：一个客户(external_userid)一行，行内 sessions[] 标明各客服账号会话
-export const getSessionList = () => get(`${P}/session/list`)
+// 会话列表：一个客户(external_userid)一行，行内 sessions[] 标明各客服账号会话。
+// 传 page/page_size 启用服务端分页；支持 keyword、only_mine=1，避免全量拉取。
+export const getSessionList = (params = {}) => get(`${P}/session/list`, params)
 
-// 消息记录：scope='all' 按客户取全部账号消息
+// 消息记录：scope='all' 按客户取全部账号消息；limit/before_id 分页(默认最新 300 条)
 export const getSessionMessages = (params) => get(`${P}/session/messages`, params)
 
 // 发送文本 → { msgid, sensitive_alert? }
@@ -57,7 +58,7 @@ export const unreadSession = (params) => post(`${P}/session/unread`, params)
 export const claimKfSession = (params) => post(`${P}/session/claim`, params)
 // 放回公海：仅当前服务管理员可操作
 export const releaseKfSession = (params) => post(`${P}/session/release`, params)
-// 申请转接：非服务管理员发起，60 秒内由服务管理员处理
+// 申请转接：非服务管理员发起，60 秒内由服务管理员处理，超时默认同意并自动转接
 export const applyKfTransfer = (params) => post(`${P}/session/transferApply`, params)
 // 查询转接提醒：pending=我待处理的申请；my_request=我在当前会话发起的申请
 export const getKfTransferPending = (params) => get(`${P}/session/transferPending`, params)

@@ -117,10 +117,13 @@
 				host = window.location.host;
 // #endif
 				const from = host ? host + route : route;
+				// 时间行不能放进本 computed：原先 this.now 每秒变化会连带
+				// watch(markLines) → rebuildCells() 每秒重建整屏水印（PC 上约
+				// 90 个 cell × 2 行长文本），是持续 CPU 占用的主因。
+				// 时间改由 rebuildCells() 在分钟级刷新时拼入。
 				return [
 					`【${name}】UID:${uid} [${this.sessionTag}]`,
 					`IP:${this.clientIp} ${this.geoText}`,
-					`时间:${this.now}`,
 					`来源:${from}`,
 					fp,
 					screen
@@ -163,14 +166,20 @@
 			},
 			startTimer() {
 				this.stopTimer();
-				this.timer = setInterval(() => { this.now = nowText(); }, 1000);
+				// 水印时间精确到分钟足够。1 秒一次会经 markLines → watch
+				// 触发 rebuildCells 每秒重建整屏网格，PC 上造成持续高 CPU。
+				this.timer = setInterval(() => {
+					this.now = nowText();
+					this.rebuildCells();
+				}, 60000);
 			},
 			stopTimer() {
 				if (this.timer) { clearInterval(this.timer); this.timer = null; }
 			},
 			rebuildCells() {
 				if (!this.visible) return;
-				const text = this.markLines.join('\n');
+				// 时间行在此拼入，不进入 markLines 的响应式依赖
+				const text = this.markLines.join('\n') + '\n时间:' + this.now;
 				const cells = [];
 				const w = this.vw, h = this.vh;
 				for (let y = -MARK_HEIGHT; y < h + MARK_HEIGHT; y += MARK_HEIGHT) {
@@ -217,7 +226,7 @@
 	.__wm_cell__ {
 		position: absolute;
 		transform-origin: 0 0;
-		will-change: transform;
+		/* cell 位置固定不动画，不要再提升为合成层，否则常驻上百层徒增开销 */
 	}
 	.__wm_line__ {
 		position: absolute;
