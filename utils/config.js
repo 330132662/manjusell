@@ -43,3 +43,17 @@ export const COS_VIDEO_URL = 'https://dywww-1258673263.cos.ap-guangzhou.myqcloud
 export const COS_VIDEO_POSTER = '鼎耀AI'
 // 视频标题（显示在播放器卡片顶部）
 export const COS_VIDEO_TITLE = '鼎耀AI'
+
+// ===== 首页「学员中心」：跳转独立学员端小程序 =====
+// 目标小程序 AppID：微信公众平台 → 开发管理 → 开发设置 → AppID(小程序ID)。
+// 【待填】留空时点击入口只提示"学员中心小程序未配置"，不会跳转；填好后重新编译即可生效。
+export const STUDENT_MINI_APP_ID = 'wxdac5af4d16bbd6fc'
+// 目标页面路径：留空则打开目标小程序首页；如需指定页面写成 'pages/index/index'（可带 ?from=xxx 参数）。
+export const STUDENT_MINI_APP_PATH = ''
+// 目标版本：develop=开发版 / trial=体验版 / release=正式版。
+// 注意：仅当本工作台是开发版或体验版时该参数有效；本工作台为正式版时微信强制打开目标正式版。
+export const STUDENT_MINI_APP_ENV_VERSION = 'release'
+// 跳转来源标识，会同时写入 path query（from）与 extraData.source，便于目标小程序区分入口。
+export const STUDENT_MINI_APP_SOURCE = 'workbench'
+// 若跳转报"appId 不在列表"类错误，需在 manifest.json 的 mp-weixin 节点增加：
+// "navigateToMiniProgramAppIdList": ["这里填同一个 AppID"]，然后重新编译。

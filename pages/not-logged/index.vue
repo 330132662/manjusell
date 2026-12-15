@@ -159,7 +159,11 @@
 	import {
 		COS_VIDEO_URL,
 		COS_VIDEO_POSTER,
-		COS_VIDEO_TITLE
+		COS_VIDEO_TITLE,
+		STUDENT_MINI_APP_ID,
+		STUDENT_MINI_APP_PATH,
+		STUDENT_MINI_APP_ENV_VERSION,
+		STUDENT_MINI_APP_SOURCE
 	} from '@/utils/config'
 	import {
 		miniappLogin,
@@ -214,6 +218,8 @@
 				videoTitle: COS_VIDEO_TITLE || '视频介绍',
 				// 静默登录中的防重复点击标记（不再弹授权层）
 				studentLogging: false,
+				// 跳转外部小程序的防重复点击标记
+				studentOpening: false,
 				fontScaleVisible: false,
 				notices: [
 
@@ -251,18 +257,57 @@
 				})
 			},
 
-			/* ============ 学员中心：微信静默登录（unionid 即登录凭据，头像昵称不强制） ============ */
+			/* ============ 学员中心：小程序端跳转独立学员端小程序，H5 端仍走服务号授权 ============ */
 			onStudentCardTap() {
-				if (this.studentLogging) return
 				// #ifdef MP-WEIXIN
-				this.miniappStudentLogin()
+				this.openStudentMiniApp()
 				// #endif
 				// #ifndef MP-WEIXIN
 				this.h5StudentLogin()
 				// #endif
 			},
-			// 小程序：uni.login 换 code -> 后端 code2session 拿 openid/unionid -> 签发 token。
-			// 不弹授权层、不要求头像昵称：拿到 token（后端已拿到 unionid）即登录成功。
+			// 跳转换独立学员端小程序。必须由点击手势同步触发，不能放进 setTimeout / await 之后。
+			openStudentMiniApp() {
+				if (this.studentOpening) return
+				if (!STUDENT_MINI_APP_ID) {
+					uni.showToast({
+						title: '学员中心小程序未配置',
+						icon: 'none'
+					})
+					return
+				}
+				this.studentOpening = true
+				const basePath = STUDENT_MINI_APP_PATH || ''
+				const joiner = basePath.indexOf('?') >= 0 ? '&' : '?'
+				const path = basePath ? (basePath + joiner + 'from=' + STUDENT_MINI_APP_SOURCE) : ''
+				uni.navigateToMiniProgram({
+					appId: STUDENT_MINI_APP_ID,
+					path,
+					extraData: {
+						source: STUDENT_MINI_APP_SOURCE
+					},
+					envVersion: STUDENT_MINI_APP_ENV_VERSION || 'release',
+					success: () => {
+						console.info('[student-miniapp] 跳转成功')
+					},
+					fail: (err) => {
+						const msg = (err && err.errMsg) || ''
+						// 用户主动点「取消」不打扰
+						if (msg.indexOf('cancel') >= 0) return
+						console.warn('[student-miniapp] 跳转失败', err)
+						uni.showToast({
+							title: '跳转学员中心失败，请稍后重试',
+							icon: 'none'
+						})
+					},
+					complete: () => {
+						this.studentOpening = false
+					}
+				})
+			},
+			// 小程序旧版「静默登录进本小程序上传页」逻辑，现入口已改为跳转独立学员端小程序，
+			// 此处保留备查/回滚，当前无调用方；如确认不再回滚可连同相关 import 一并删除。
+			// uni.login 换 code -> 后端 code2session 拿 openid/unionid -> 签发 token。
 			async miniappStudentLogin() {
 				this.studentLogging = true
 				uni.showLoading({
