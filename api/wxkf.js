@@ -65,6 +65,11 @@ export const getKfTransferPending = (params) => get(`${P}/session/transferPendin
 // 处理转接：action = approve | reject
 export const handleKfTransfer = (params) => post(`${P}/session/transferHandle`, params)
 
+// 客服值班状态（PC 后台 / uni 工作台共用同一状态源）
+// 1=上线(正常自动应答) 2=挂起(消息仅落库) 3=下班(仅落库+回一条下班提醒)
+export const getKfDutyStatus = () => get(`${P}/duty/status`)
+export const setKfDutyStatus = (params) => post(`${P}/duty/set`, params)
+
 // 客户设置：自动回复 / 订单状态 / 备注
 export const setAutoReply = (params) => post(`${P}/session/autoReply`, params)
 export const setOrderStatus = (params) => post(`${P}/session/orderStatus`, params)

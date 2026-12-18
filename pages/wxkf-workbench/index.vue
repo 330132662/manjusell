@@ -13,6 +13,20 @@
 			</view>
 		</view>
 
+		<!-- 值班状态条：与 PC 后台共用后端状态源 -->
+		<view class="gf-duty-bar">
+			<view class="gf-duty-left">
+				<text class="gf-duty-label">值班</text>
+				<text class="gf-duty-badge" :class="'is-' + dutyStatus">{{ dutyStatusText() }}</text>
+				<text class="gf-duty-tip">{{ dutyStatus === 3 ? '客户来消息自动回下班提醒' : (dutyStatus === 2 ? '仅落库，暂停自动应答' : '自动应答正常') }}</text>
+			</view>
+			<view class="gf-duty-btns">
+				<text class="gf-duty-btn" :class="{ on: dutyStatus === 1 }" @click="changeDuty(1)">上线</text>
+				<text class="gf-duty-btn" :class="{ on: dutyStatus === 2 }" @click="changeDuty(2)">挂起</text>
+				<text class="gf-duty-btn is-off" :class="{ on: dutyStatus === 3 }" @click="changeDuty(3)">下班</text>
+			</view>
+		</view>
+
 		<!-- 标题栏下拉菜单 -->
 		<view v-if="moreVisible" class="more-mask" @click="moreVisible = false">
 			<view class="more-menu" @click.stop>
@@ -337,6 +351,7 @@
 <script>
 	import {
 		getSessionList, readAllSessions, setAutoReply, setOrderStatus, setCustomerRemark, searchGlobal,
+		getKfDutyStatus, setKfDutyStatus,
 		getKfChannelList, setCustomerChannel, grantPaidStatus, revokePaidStatus
 	} from '@/api/wxkf'
 	import {
@@ -369,6 +384,9 @@
 				nicknameKeyword: '',
 				moreVisible: false,
 				actionSheetVisible: false,
+				// 值班状态(与 PC 后台共用): 1=上线 2=挂起 3=下班
+				dutyStatus: 1,
+				dutySaving: false,
 				isCurrentService: true,
 				tipExpanded: false,
 				notifyOn: false,
@@ -419,8 +437,10 @@
 		},
 		onLoad() {
 			this.loadChannels()
+			this.loadDutyStatus()
 		},
 		onShow() {
+			this.loadDutyStatus()
 			this.load(true)
 			if (this.timer) clearInterval(this.timer)
 			this.timer = setInterval(() => this.load(true), 10000)
@@ -434,6 +454,44 @@
 			if (this.searchTimer) clearTimeout(this.searchTimer)
 		},
 		methods: {
+			// ===== 值班状态：上线 / 挂起 / 下班 =====
+			dutyStatusText() {
+				return ({ 1: '上线', 2: '挂起', 3: '下班' })[this.dutyStatus] || '上线'
+			},
+			async loadDutyStatus() {
+				try {
+					const res = await getKfDutyStatus()
+					if (res && res.status) this.dutyStatus = Number(res.status)
+				} catch (e) {
+					// 查询失败保留当前显示，不打断工作台
+				}
+			},
+			async changeDuty(status) {
+				if (this.dutySaving || status === this.dutyStatus) return
+				if (status === 3) {
+					const ok = await new Promise((resolve) => {
+						uni.showModal({
+							title: '确认切换为下班？',
+							content: '下班后客户消息仍会存入工作台，但不再自动应答；系统会回复一条下班提醒（服务时间 8:30~22:00）。',
+							confirmText: '确认下班',
+							cancelText: '取消',
+							success: (r) => resolve(!!r.confirm)
+						})
+					})
+					if (!ok) return
+				}
+				this.dutySaving = true
+				try {
+					await setKfDutyStatus({ status })
+					this.dutyStatus = status
+					uni.showToast({ title: '已切换为「' + this.dutyStatusText() + '」', icon: 'none' })
+				} catch (e) {
+					uni.showToast({ title: '切换值班状态失败', icon: 'none' })
+				} finally {
+					this.dutySaving = false
+				}
+			},
+
 			// 服务端分页：搜索/筛选变化回到第一页；轮询只刷新当前已加载页，保留乐观值。
 			async load(silent = false) {
 				const seq = ++this.loadSeq
@@ -849,6 +907,32 @@
 		color: $gf-cinnabar; border: 1rpx solid $gf-line; border-radius: 10rpx;
 		background: $gf-card;
 		&:active { background: rgba(178, 58, 46, 0.06); }
+	}
+
+	/* 值班状态条 */
+	.gf-duty-bar {
+		flex-shrink: 0;
+		display: flex; align-items: center; justify-content: space-between;
+		gap: 12rpx; flex-wrap: wrap;
+		margin: 8rpx 20rpx 4rpx; padding: 12rpx 16rpx;
+		background: $gf-card; border: 1rpx solid $gf-line-soft; border-radius: 12rpx;
+	}
+	.gf-duty-left { display: flex; align-items: center; gap: 10rpx; flex-wrap: wrap; min-width: 0; }
+	.gf-duty-label { font-size: var(--fs-caption); color: $gf-ink-3; }
+	.gf-duty-badge {
+		padding: 4rpx 14rpx; border-radius: 999rpx; font-size: var(--fs-caption);
+		color: $gf-indigo; background: rgba(58, 74, 82, 0.10);
+		&.is-2 { color: $gf-cinnabar; background: $gf-cinnabar-soft; }
+		&.is-3 { color: #fff; background: $gf-cinnabar; }
+	}
+	.gf-duty-tip { font-size: var(--fs-caption); color: $gf-ink-3; }
+	.gf-duty-btns { display: flex; gap: 8rpx; }
+	.gf-duty-btn {
+		padding: 8rpx 18rpx; font-size: var(--fs-caption); line-height: 1.2;
+		color: $gf-ink-2; border: 1rpx solid $gf-line; border-radius: 8rpx;
+		&.on { color: #fff; background: $gf-indigo; border-color: $gf-indigo; }
+		&.is-off.on { background: $gf-cinnabar; border-color: $gf-cinnabar; }
+		&:active { opacity: 0.75; }
 	}
 
 	/* 标题栏下拉 */
