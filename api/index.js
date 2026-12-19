@@ -437,3 +437,23 @@ export function saveStudentProfile({ nickname = '', avatar = '' } = {}) {
 export function wxUpload(filePath, filetype = 'video', fileName = '', onProgress) {
   return upload('/wxapp/upload', filePath, { filetype }, 'file', fileName, onProgress)
 }
+
+// ===================== 管理员微信绑定 / 解绑 =====================
+// 账号密码登录后，在「我的 → 微信绑定」把当前微信 unionid 绑到当前管理员账号(gf_admin.union_id)，
+// 绑定后微信登录可自动识别为管理员；一个微信只能绑定一个账号。
+// 均为真实接口，不做 mock 分支。
+
+/** 查询当前管理员微信绑定状态 -> { bound: boolean } */
+export function getWxBindStatus() {
+  return get('/admin/user/wx/bind/status')
+}
+
+/** 绑定微信：code 为 uni.login 返回的微信登录凭证 -> { bound: true } */
+export function bindWxByCode(code) {
+  return post('/admin/user/wx/bind', { code })
+}
+
+/** 解绑微信 -> { bound: false } */
+export function unbindWx() {
+  return post('/admin/user/wx/unbind', {})
+}

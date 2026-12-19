@@ -341,6 +341,13 @@
 			}
 		},
 		{
+			"path": "pages/anchor-wx-bind/index",
+			"style": {
+				"navigationBarTitleText": "微信绑定",
+				"navigationStyle": "custom"
+			}
+		},
+		{
 			"path": "pages/anchor-attendance/index",
 			"style": {
 				"navigationBarTitleText": "考勤日历",

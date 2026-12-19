@@ -158,6 +158,15 @@
 						<text class="gf-row-k">带教组长</text>
 						<text class="gf-row-v">{{ profile.mentor }}</text>
 					</view>
+					<view class="gf-li" @click="go('/pages/anchor-wx-bind/index')">
+						<view class="gf-li-ico ink">微</view>
+						<view class="gf-li-main">
+							<text class="gf-li-t">微信绑定</text>
+							<text class="gf-li-d">{{ wxBindTip }}</text>
+						</view>
+						<text class="gf-tag" :class="wxBound ? 'gf-tag-ink' : 'gf-tag-gray'">{{ wxBound ? '已绑定' : '未绑定' }}</text>
+						<text class="gf-li-go">›</text>
+					</view>
 					<view class="gf-li" @click="go('/pages/contact-teacher/index')">
 						<view class="gf-li-ico red">师</view>
 						<view class="gf-li-main">
@@ -211,6 +220,7 @@
 		SERVICE_PAGE,
 		clearLoginSession
 	} from '@/utils/auth'
+	import { getWxBindStatus } from '@/api/index'
 	import GfTabbar from '@/components/gf-tabbar/gf-tabbar.vue'
 
 	export default {
@@ -229,10 +239,16 @@
 					st: '',
 					period: ''
 				},
-				badges: {}
+				badges: {},
+				wxBound: false,
+				wxBindKnown: false
 			}
 		},
 		computed: {
+			wxBindTip() {
+				if (!this.wxBindKnown) return '点击绑定/解绑微信'
+				return this.wxBound ? '已绑定微信，可微信登录' : '未绑定，点击绑定'
+			},
 			avatarText() {
 				const n = this.profile.name || this.profile.id || ''
 				return n ? n.slice(-1) : '播'
@@ -259,7 +275,18 @@
 		},
 		methods: {
 			money,
+			async loadWxBind() {
+				try {
+					const d = await getWxBindStatus()
+					this.wxBound = !!(d && d.bound)
+					this.wxBindKnown = true
+				} catch (e) {
+					// 静默失败：保留默认文案，不打断「我的」页其他内容加载
+					this.wxBindKnown = false
+				}
+			},
 			async load() {
+				this.loadWxBind()
 				const d = await getMine()
 				this.profile = d.profile || {}
 				this.growth = d.growth || {}
