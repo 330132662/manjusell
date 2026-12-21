@@ -108,7 +108,7 @@
 				uni.navigateTo({ url: '/pages/anchor-session-orders/index?id=' + this.session.id })
 			},
 			goReport() {
-				uni.navigateTo({ url: '/pages/anchor-daily-report/index' })
+				uni.navigateTo({ url: '/pages/anchor-daily-report-edit/index?template=anchor_full' })
 			},
 			goHome() {
 				uni.reLaunch({ url: '/pages/anchor-home/index' })

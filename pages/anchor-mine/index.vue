@@ -100,8 +100,8 @@
 					<view class="gf-li" @click="go('/pages/anchor-daily-report/index')">
 						<view class="gf-li-ico ink">报</view>
 						<view class="gf-li-main">
-							<text class="gf-li-t">今日日报</text>
-							<text class="gf-li-d">数据自动带出 · 补充复盘</text>
+							<text class="gf-li-t">工作汇报</text>
+							<text class="gf-li-d">日报 / 周报 / 月报 · 填写与记录</text>
 						</view>
 						<text class="gf-li-go">›</text>
 					</view>

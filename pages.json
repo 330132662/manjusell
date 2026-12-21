@@ -378,7 +378,21 @@
 		{
 			"path": "pages/anchor-daily-report/index",
 			"style": {
-				"navigationBarTitleText": "今日日报",
+				"navigationBarTitleText": "工作汇报",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/anchor-daily-report-edit/index",
+			"style": {
+				"navigationBarTitleText": "填写汇报",
+				"navigationStyle": "custom"
+			}
+		},
+		{
+			"path": "pages/anchor-daily-report-detail/index",
+			"style": {
+				"navigationBarTitleText": "汇报详情",
 				"navigationStyle": "custom"
 			}
 		},
