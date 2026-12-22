@@ -116,7 +116,7 @@ import {
   wxLoginTicket
 } from '@/api'
 import { goBack as navBack } from '@/utils/nav'
-import { HOME_PAGE, setLoginSession } from '@/utils/auth'
+import { HOME_PAGE, setLoginSession, normalizeAdminToken } from '@/utils/auth'
 import { resetUnauthorized } from '@/utils/request'
 
 const REMEMBER_KEY = 'anchor_remember'
@@ -308,7 +308,9 @@ function handleWxLoginResult(res) {
 		})
 		return
 	}
-	setLoginSession('admin', res.admin_token, {
+	// 后端返回的 admin_token 是 AES 加密后的，需先解密为原始 token 再存储
+	const adminToken = normalizeAdminToken(res.admin_token)
+	setLoginSession('admin', adminToken, {
 		studentToken: res.token,
 		uid: res.uid,
 		sessionId: res.openid || res.union_id

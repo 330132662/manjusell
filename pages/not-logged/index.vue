@@ -154,7 +154,8 @@
 		ENTRY_PAGE,
 		STUDENT_UPLOAD_PAGE,
 		getValidSession,
-		setLoginSession
+		setLoginSession,
+		normalizeAdminToken
 	} from '@/utils/auth'
 	import {
 		COS_VIDEO_URL,
@@ -336,7 +337,7 @@
 					// 后端按角色组识别为管理员（微信身份绑定 gf_admin 且有角色组）：
 					// 落管理员会话（admin_token + 兼容键），进功能切换页而非学员上传页
 					if (res.is_admin && res.admin_token) {
-						setLoginSession('admin', res.admin_token, {
+						setLoginSession('admin', normalizeAdminToken(res.admin_token), {
 							studentToken: res.token,
 							uid: res.uid,
 							sessionId: res.openid || res.union_id
@@ -432,7 +433,7 @@
 					if (!res || !res.token) throw new Error('登录票据无效')
 					// H5 服务号授权同样走角色组识别：管理员进功能切换页，学员进上传页
 					if (res.is_admin && res.admin_token) {
-						setLoginSession('admin', res.admin_token, {
+						setLoginSession('admin', normalizeAdminToken(res.admin_token), {
 							studentToken: res.token,
 							uid: res.uid,
 							sessionId: res.openid || res.union_id

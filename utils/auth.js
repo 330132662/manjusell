@@ -14,6 +14,19 @@
  *
  * 白名单：未登录页自身、主播登录页。二者必须放行，否则会死循环 / 无法登录。
  */
+import { aesDecrypt } from '@/utils/aes'
+
+/** 微信登录返回的 admin_token 经过后端 AES 二次加密（与 web 的 setToken(Decrypt(token)) 一致），
+ *  必须先解密成原始 token 再落本地；请求头 DynamicToken 会再加密一次，否则后端 DecryptToken 报 decrypt error。 */
+export function normalizeAdminToken(token) {
+	if (!token) return ''
+	try {
+		const plain = aesDecrypt(String(token))
+		return plain || token
+	} catch (e) {
+		return token
+	}
+}
 
 // 未登录落地页
 export const LOGIN_GATE_PAGE = '/pages/not-logged/index'
