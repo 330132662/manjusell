@@ -97,14 +97,6 @@
 						</view>
 						<text class="gf-li-go">›</text>
 					</view>
-					<view class="gf-li" @click="go('/pages/anchor-daily-report/index')">
-						<view class="gf-li-ico ink">报</view>
-						<view class="gf-li-main">
-							<text class="gf-li-t">工作汇报</text>
-							<text class="gf-li-d">日报 / 周报 / 月报 · 填写与记录</text>
-						</view>
-						<text class="gf-li-go">›</text>
-					</view>
 				</view>
 
 				<!-- 合规与制度 -->

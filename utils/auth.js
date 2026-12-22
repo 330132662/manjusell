@@ -121,6 +121,8 @@ export function clearLoginSession() {
 		uni.removeStorageSync(KEY_ROLE)
 		uni.removeStorageSync('token')
 		uni.removeStorageSync('student_profile')
+		// 清理功能选择页的入口权限缓存，避免切换账号后沿用上一个账号的入口
+		uni.removeStorageSync('entry_permissions_v1')
 	} catch (e) {}
 }
 

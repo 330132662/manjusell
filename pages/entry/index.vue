@@ -19,7 +19,7 @@
 				</view>
 
 				<!-- 主播工作台 -->
-				<view class="entry-card anchor" @click="goAnchor">
+				<view v-if="entries.anchor" class="entry-card anchor" @click="goAnchor">
 					<view class="entry-card-hd">
 						<view class="entry-seal anchor">播</view>
 						<view class="entry-card-hd-txt">
@@ -37,7 +37,7 @@
 				</view>
 
 				<!-- 客服工作台 -->
-				<view class="entry-card service" @click="goService">
+				<view v-if="entries.service" class="entry-card service" @click="goService">
 					<view class="entry-card-hd">
 						<view class="entry-seal service">客</view>
 						<view class="entry-card-hd-txt">
@@ -51,6 +51,24 @@
 						<text class="gf-tag gf-tag-ink">会话</text>
 						<text class="gf-tag gf-tag-gold">订单</text>
 						<text class="gf-tag gf-tag-gray">看板</text>
+					</view>
+				</view>
+
+				<!-- 工作汇报（通用功能，不归属任何业务模块） -->
+				<view v-if="entries.report" class="entry-card report" @click="goReport">
+					<view class="entry-card-hd">
+						<view class="entry-seal report">报</view>
+						<view class="entry-card-hd-txt">
+							<text class="entry-card-title">工作汇报</text>
+							<text class="entry-card-en">REPORT · 日报 / 周报 / 月报</text>
+						</view>
+						<text class="entry-arrow">›</text>
+					</view>
+					<text class="entry-card-desc">填写与查看日报、周报、月报，支持草稿保存、正式提交与历史记录</text>
+					<view class="entry-card-tags">
+						<text class="gf-tag gf-tag-gold">日报</text>
+						<text class="gf-tag gf-tag-ink">周报</text>
+						<text class="gf-tag gf-tag-gray">月报</text>
 					</view>
 				</view>
 
@@ -72,7 +90,7 @@
 					</view>
 				</view>
 
-				<text class="gf-hint gf-hint-c">主播排班与客户会话，分别进入对应工作台；个人设置统一在「通用设置」</text>
+				<text class="gf-hint gf-hint-c">主播排班与客户会话，分别进入对应工作台；工作汇报、通用设置统一在本页进入</text>
 			</view>
 		</scroll-view>
 	</view>
@@ -89,6 +107,10 @@
 		LOGIN_GATE_PAGE,
 		STUDENT_UPLOAD_PAGE
 	} from '@/utils/auth'
+	import { getAdminEntries } from '@/api/index'
+
+	const ENTRIES_CACHE_KEY = 'entry_permissions_v1'
+	const DEFAULT_ENTRIES = { anchor: true, service: true, report: true }
 
 	export default {
 		onLoad(options) {
@@ -113,14 +135,51 @@
 			}
 		},
 		data() {
-			return {}
+			return {
+				// 入口按当前账号的接口权限动态展示；接口异常时保留上次缓存/默认全展示，由后端权限中间件兜底
+				entries: { ...DEFAULT_ENTRIES }
+			}
+		},
+		onShow() {
+			this.applyCachedEntries()
+			this.loadEntries()
 		},
 		methods: {
+			applyCachedEntries() {
+				try {
+					const c = uni.getStorageSync(ENTRIES_CACHE_KEY)
+					if (c && typeof c === 'object') {
+						this.entries = { ...DEFAULT_ENTRIES, ...c }
+					}
+				} catch (e) {}
+			},
+			async loadEntries() {
+				try {
+					const d = await getAdminEntries()
+					if (!d || !Array.isArray(d.entries)) return
+					const next = { anchor: false, service: false, report: false }
+					d.entries.forEach((item) => {
+						if (item && item.key && Object.prototype.hasOwnProperty.call(next, item.key)) {
+							next[item.key] = !!item.enabled
+						}
+					})
+					this.entries = next
+					uni.setStorageSync(ENTRIES_CACHE_KEY, next)
+				} catch (e) {
+					// 静默降级：保留缓存 / 默认值，不打断入口页展示
+				}
+			},
 			goAnchor() {
 				enterWorkspace(ANCHOR_PAGE)
 			},
 			goService() {
 				enterWorkspace(SERVICE_PAGE)
+			},
+			goReport() {
+				uni.navigateTo({
+					url: '/pages/anchor-daily-report/index',
+					fail: () => uni.reLaunch({ url: '/pages/anchor-daily-report/index' })
+				})
 			},
 			goSettings() {
 				uni.navigateTo({
@@ -209,6 +268,10 @@
 			background: linear-gradient(90deg, $gf-indigo 0%, $gf-gold 60%, rgba(201, 162, 75, 0.2) 100%);
 		}
 
+		&.report::before {
+			background: linear-gradient(90deg, #3f6e54 0%, $gf-gold-soft 60%, rgba(201, 162, 75, 0.2) 100%);
+		}
+
 		&.general::before {
 			background: linear-gradient(90deg, $gf-gold 0%, $gf-gold-soft 60%, rgba(201, 162, 75, 0.2) 100%);
 		}
@@ -248,6 +311,12 @@
 			color: $gf-indigo;
 			border: 2rpx solid $gf-indigo;
 			background: rgba(58, 74, 82, 0.06);
+		}
+
+		&.report {
+			color: #3f6e54;
+			border: 2rpx solid #3f6e54;
+			background: rgba(63, 110, 84, 0.08);
 		}
 
 		&.general {

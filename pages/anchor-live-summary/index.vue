@@ -60,7 +60,6 @@
 
 		<view v-if="session" class="gf-foot">
 			<view class="gf-btn gf-btn-ghost" @click="goOrders">本场订单</view>
-			<view class="gf-btn gf-btn-primary" @click="goReport">写日报</view>
 		</view>
 	</view>
 	</page-shell>
@@ -106,9 +105,6 @@
 			},
 			goOrders() {
 				uni.navigateTo({ url: '/pages/anchor-session-orders/index?id=' + this.session.id })
-			},
-			goReport() {
-				uni.navigateTo({ url: '/pages/anchor-daily-report-edit/index?template=anchor_full' })
 			},
 			goHome() {
 				uni.reLaunch({ url: '/pages/anchor-home/index' })

@@ -45,6 +45,11 @@ export function miniappLogin(code) {
   return post('/wxapp/miniappLogin', { code })
 }
 
+// 当前管理员可访问的工作台入口（按接口权限动态计算，不写死角色ID）
+export function getAdminEntries() {
+  return getSilent('/admin/user/entries')
+}
+
 /**
  * 获取当前登录用户信息
  * 后端约定:

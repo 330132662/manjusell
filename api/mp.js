@@ -268,10 +268,8 @@ export async function getWorkbench() {
 		}
 	}
 	if (pend) todos.push({ icon: '录', title: '录入本场数据', desc: 'UV / 峰值 / 下播前在线 + 截图', url: '/pages/anchor-live-data/index?id=' + pend.id, type: 'gold' })
+	// 工作汇报属于通用功能，入口统一放在功能选择页(pages/entry/index)，不再挂到主播工作台待办
 	const hasEndedToday = s.sessions.some((x) => x.endAt >= todayStart() && x.anchorId === me().id)
-	if (hasEndedToday && !s.reports[dayText(todayStart())]) {
-		todos.push({ icon: '报', title: '写今日工作汇报', desc: '日报 · 周报 · 月报', url: '/pages/anchor-daily-report/index', type: 'ink' })
-	}
 	if (s.payroll.st === '待确认') {
 		todos.push({ icon: '薪', title: '工资条待确认', desc: s.payroll.period + ' 月 · 实发 ' + money(s.payroll.net), url: '/pages/anchor-payslip/index', type: 'gold' })
 	}
