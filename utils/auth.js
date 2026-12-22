@@ -189,6 +189,7 @@ export function isAdminOnlyPath(path) {
 	// 主播登录页不是管理员专属页：人人可进，账号密码登录入口不能被身份守卫改跳
 	if (p === LOGIN_PAGE) return false
 	if (p === ENTRY_PAGE) return true
+	if (p === '/pages/general-settings/index' || p === '/pages/a11y-setting/index') return true
 	return p.indexOf('/pages/anchor-') === 0 || p.indexOf('/pages/wxkf-') === 0
 }
 

@@ -85,6 +85,17 @@
 					</button>
 
 					<text v-if="error" class="error">{{ error }}</text>
+
+					<!-- 微信授权登录：管理员需先在「我的 → 微信绑定」绑定当前微信 -->
+					<view class="other-divider"><text>其他登录方式</text></view>
+					<button
+						class="gf-btn gf-btn-block btn-wx"
+						:class="{ disabled: wxLogging || submitting }"
+						:disabled="wxLogging || submitting"
+						@click="handleWxLogin"
+					>
+						{{ wxLogging ? '微信授权中…' : '微信授权登录' }}
+					</button>
 				</view>
 
 				<!-- <text class="gf-hint gf-hint-c">登录即代表同意工作台相关约定</text> -->
@@ -96,7 +107,14 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
-import { anchorLogin, getCaptcha } from '@/api'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import {
+  anchorLogin,
+  getCaptcha,
+  miniappLogin,
+  getWxLoginUrl,
+  wxLoginTicket
+} from '@/api'
 import { goBack as navBack } from '@/utils/nav'
 import { HOME_PAGE, setLoginSession } from '@/utils/auth'
 import { resetUnauthorized } from '@/utils/request'
@@ -109,6 +127,8 @@ const remember = ref(true)
 const showPwd = ref(false)
 const submitting = ref(false)
 const error = ref('')
+const wxLogging = ref(false)
+let exchangingTicket = false
 
 // 图形验证码
 const captchaText = ref('')
@@ -135,6 +155,21 @@ onBeforeUnmount(() => {
     clearTimeout(captchaTimer)
     captchaTimer = null
   }
+})
+
+// H5 微信网页授权回跳：URL 上带一次性 ticket，先换登录态再判断是否管理员
+onLoad((options) => {
+  // #ifdef H5
+  const ticket = readH5Ticket(options)
+  if (ticket) {
+    exchangeWxTicket(ticket)
+  }
+  // #endif
+})
+
+// 从微信授权页返回（取消授权/按返回键）时复位按钮状态
+onShow(() => {
+  if (!exchangingTicket) wxLogging.value = false
 })
 
 // 获取/刷新验证码；登录失败或点击图片时调用
@@ -164,6 +199,126 @@ function scheduleCaptchaExpiry(expireTime) {
   captchaTimer = setTimeout(() => {
     captchaExpired.value = true
   }, remain)
+}
+
+// ===== 微信授权登录（管理员） =====
+
+// H5 读取回跳 URL 上的 ticket（兼容 hash 路由 #/pages/anchor-login/index?ticket=xxx）
+function readH5Ticket(options) {
+	// #ifdef H5
+	try {
+		if (options && options.ticket) return decodeURIComponent(options.ticket)
+		const hash = window.location.hash || ''
+		const qIdx = hash.indexOf('?')
+		if (qIdx === -1) return ''
+		return new URLSearchParams(hash.substring(qIdx + 1)).get('ticket') || ''
+	} catch (e) {
+		return ''
+	}
+	// #endif
+	// #ifndef H5
+	return ''
+	// #endif
+}
+
+// H5 换完登录态后把 ticket 从地址栏清掉，避免刷新/返回时重复消费
+function cleanH5Ticket() {
+	// #ifdef H5
+	try {
+		if (!window.history || !window.history.replaceState) return
+		const hash = window.location.hash || ''
+		const qIdx = hash.indexOf('?')
+		if (qIdx === -1) return
+		const params = new URLSearchParams(hash.substring(qIdx + 1))
+		if (!params.has('ticket')) return
+		params.delete('ticket')
+		const qs = params.toString()
+		const cleanHash = hash.substring(0, qIdx) + (qs ? '?' + qs : '')
+		window.history.replaceState(null, '', window.location.pathname + window.location.search + cleanHash)
+	} catch (e) {}
+	// #endif
+}
+
+function handleWxLogin() {
+	if (wxLogging.value || submitting.value || exchangingTicket) return
+	error.value = ''
+	// #ifdef H5
+	const ua = (navigator.userAgent || '').toLowerCase()
+	if (ua.indexOf('micromessenger') === -1) {
+		uni.showToast({ title: '请在微信中打开本页面后再使用微信授权登录', icon: 'none' })
+		return
+	}
+	wxLogging.value = true
+	// 带当前页地址作为 back，授权完成后原路跳回本页并带上 ticket
+	window.location.href = getWxLoginUrl(window.location.href)
+	// #endif
+	// #ifdef MP-WEIXIN
+	miniappWxLogin()
+	// #endif
+	// #ifndef H5
+	// #ifndef MP-WEIXIN
+	uni.showToast({ title: '当前环境暂不支持微信授权登录', icon: 'none' })
+	// #endif
+	// #endif
+}
+
+// 微信小程序：uni.login 取 code -> 后端 miniappLogin 换登录态
+async function miniappWxLogin() {
+	if (wxLogging.value) return
+	wxLogging.value = true
+	try {
+		const loginRes = await uni.login({ provider: 'weixin' })
+		const code = (loginRes && loginRes.code) || ((loginRes || [])[0] || {}).code
+		if (!code) throw new Error('获取微信授权失败，请重试')
+		const res = await miniappLogin(code)
+		handleWxLoginResult(res)
+	} catch (e) {
+		uni.showToast({ title: (e && e.message) || '微信授权登录失败，请重试', icon: 'none' })
+	} finally {
+		wxLogging.value = false
+	}
+}
+
+// H5：用一次性 ticket 换登录态
+async function exchangeWxTicket(ticket) {
+	exchangingTicket = true
+	wxLogging.value = true
+	try {
+		const res = await wxLoginTicket(ticket)
+		handleWxLoginResult(res)
+	} catch (e) {
+		uni.showToast({ title: (e && e.message) || '微信授权登录失败，请重试', icon: 'none' })
+	} finally {
+		exchangingTicket = false
+		wxLogging.value = false
+		cleanH5Ticket()
+	}
+}
+
+function handleWxLoginResult(res) {
+	if (!res || !res.token) {
+		throw new Error('登录票据无效或已过期，请重试')
+	}
+	// 只有绑定了管理员账号的微信才签发 admin_token，未绑定则给出明确提示
+	if (!(res.is_admin && res.admin_token)) {
+		uni.showToast({
+			title: '该微信未绑定管理员账号，请先用账号密码登录，到「我的 → 微信绑定」完成绑定后再试',
+			icon: 'none',
+			duration: 3500
+		})
+		return
+	}
+	setLoginSession('admin', res.admin_token, {
+		studentToken: res.token,
+		uid: res.uid,
+		sessionId: res.openid || res.union_id
+	})
+	if (res.uid) uni.setStorageSync('uid', res.uid)
+	if (res.openid) uni.setStorageSync('openid', res.openid)
+	if (res.union_id) uni.setStorageSync('union_id', res.union_id)
+	resetUnauthorized()
+	uni.showToast({ title: '登录成功', icon: 'success' })
+	setTimeout(() => goEntry(), 400)
 }
 
 async function handleLogin() {
@@ -336,6 +491,44 @@ function goBack() {
 	/* 登录按钮沿用 gf-btn-main，仅微调高度 */
 	.btn-login {
 		height: 96rpx;
+	}
+
+	.other-divider {
+		display: flex;
+		align-items: center;
+		gap: 16rpx;
+		margin: 28rpx 0 20rpx;
+		font-size: 22rpx;
+		color: $gf-ink-3;
+
+		&::before,
+		&::after {
+			content: '';
+			flex: 1;
+			height: 1rpx;
+			background: $gf-line-soft;
+		}
+	}
+
+	/* 微信授权登录：白底描边 + 微信绿，和主按钮区分 */
+	.btn-wx {
+		height: 96rpx;
+		line-height: 96rpx;
+		background: #f2fbf5;
+		color: #07c160;
+		border: 1rpx solid #07c160;
+		border-radius: 16rpx;
+		font-size: 30rpx;
+		font-weight: 600;
+		letter-spacing: 2rpx;
+
+		&::after {
+			border: none;
+		}
+
+		&.disabled {
+			opacity: 0.6;
+		}
 	}
 
 	.error {

@@ -54,7 +54,25 @@
 					</view>
 				</view>
 
-				<text class="gf-hint gf-hint-c">主播排班与客户会话，分别进入对应工作台</text>
+				<!-- 通用设置 -->
+				<view class="entry-card general" @click="goSettings">
+					<view class="entry-card-hd">
+						<view class="entry-seal general">设</view>
+						<view class="entry-card-hd-txt">
+							<text class="entry-card-title">通用设置</text>
+							<text class="entry-card-en">SETTINGS · 个人偏好</text>
+						</view>
+						<text class="entry-arrow">›</text>
+					</view>
+					<text class="entry-card-desc">字体大小、微信绑定与解绑、退出登录等与业务类型无关的设置</text>
+					<view class="entry-card-tags">
+						<text class="gf-tag gf-tag-gold">字体大小</text>
+						<text class="gf-tag gf-tag-ink">微信绑定</text>
+						<text class="gf-tag gf-tag-gray">退出登录</text>
+					</view>
+				</view>
+
+				<text class="gf-hint gf-hint-c">主播排班与客户会话，分别进入对应工作台；个人设置统一在「通用设置」</text>
 			</view>
 		</scroll-view>
 	</view>
@@ -103,6 +121,12 @@
 			},
 			goService() {
 				enterWorkspace(SERVICE_PAGE)
+			},
+			goSettings() {
+				uni.navigateTo({
+					url: '/pages/general-settings/index',
+					fail: () => uni.reLaunch({ url: '/pages/general-settings/index' })
+				})
 			}
 		}
 	}
@@ -185,6 +209,10 @@
 			background: linear-gradient(90deg, $gf-indigo 0%, $gf-gold 60%, rgba(201, 162, 75, 0.2) 100%);
 		}
 
+		&.general::before {
+			background: linear-gradient(90deg, $gf-gold 0%, $gf-gold-soft 60%, rgba(201, 162, 75, 0.2) 100%);
+		}
+
 		&:active {
 			transform: translateY(2rpx);
 			box-shadow: 0 4rpx 12rpx rgba(26, 24, 21, 0.1);
@@ -220,6 +248,12 @@
 			color: $gf-indigo;
 			border: 2rpx solid $gf-indigo;
 			background: rgba(58, 74, 82, 0.06);
+		}
+
+		&.general {
+			color: #8a6a1f;
+			border: 2rpx solid $gf-gold;
+			background: rgba(201, 162, 75, 0.1);
 		}
 	}
 

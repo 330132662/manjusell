@@ -8,13 +8,6 @@
 	},
 	"pages": [
 
-		/* {
-			"path": "pages/a11y-setting/index",
-			"style": {
-				"navigationBarTitleText": "字体大小",
-				"navigationStyle": "custom"
-			}
-		}, */
 		{
 			"path": "pages/not-logged/index",
 			"style": {
@@ -32,6 +25,21 @@
 				"navigationBarTitleText": "功能选择",
 				"navigationStyle": "custom",
 				"enablePullDownRefresh": false
+			}
+		},
+		{
+			"path": "pages/general-settings/index",
+			"style": {
+				"navigationBarTitleText": "通用设置",
+				"navigationStyle": "custom",
+				"enablePullDownRefresh": false
+			}
+		},
+		{
+			"path": "pages/a11y-setting/index",
+			"style": {
+				"navigationBarTitleText": "字体大小",
+				"navigationStyle": "custom"
 			}
 		},
 		{

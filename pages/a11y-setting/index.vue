@@ -91,6 +91,7 @@
 <script>
 import pageShell from '@/components/page-shell/index.vue'
 import { getLevelVars } from '@/store/a11y'
+import { goBack as navGoBack } from '@/utils/nav'
 
 export default {
 	components: { PageShell: pageShell },
@@ -110,9 +111,7 @@ export default {
 			uni.showToast({ title: `已切换至${this.a11yLabel()}`, icon: 'none' })
 		},
 		goBack() {
-			const pages = getCurrentPages()
-			if (pages.length > 1) uni.navigateBack()
-			else uni.switchTab({ url: '/pages/entry/index' })
+			navGoBack('/pages/general-settings/index')
 		}
 	}
 }
