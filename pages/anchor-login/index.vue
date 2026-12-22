@@ -88,6 +88,7 @@
 
 					<!-- 微信授权登录：管理员需先在「我的 → 微信绑定」绑定当前微信 -->
 					<view class="other-divider"><text>其他登录方式</text></view>
+					<text class="wx-tip">微信登录必须先在小程序进行密码登录后，绑定微信方可登录</text>
 					<button
 						class="gf-btn gf-btn-block btn-wx"
 						:class="{ disabled: wxLogging || submitting }"
@@ -510,6 +511,15 @@ function goBack() {
 			height: 1rpx;
 			background: $gf-line-soft;
 		}
+	}
+
+	.wx-tip {
+		display: block;
+		margin: 0 8rpx 16rpx;
+		text-align: center;
+		font-size: 23rpx;
+		line-height: 1.6;
+		color: $gf-cinnabar;
 	}
 
 	/* 微信授权登录：白底描边 + 微信绿，和主按钮区分 */
