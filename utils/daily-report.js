@@ -165,7 +165,16 @@ export function formatFileSize(size) {
 export function openAttachment(a) {
 	if (!a || !a.url) return
 	if (isImageAttachment(a)) {
-		uni.previewImage({ urls: [a.url], current: a.url })
+		uni.previewImage({
+			urls: [a.url],
+			current: a.url,
+			fail: (err) => {
+				uni.showToast({
+					title: "" + err.errMsg,
+					icon: "none"
+				})
+			}
+		})
 		return
 	}
 	// #ifdef H5
@@ -180,12 +189,20 @@ export function openAttachment(a) {
 			uni.openDocument({
 				filePath: res.tempFilePath,
 				showMenu: true,
-				fail: () => uni.showToast({ title: '暂无法打开该文件', icon: 'none' })
+				fail: (err) => {
+					uni.showToast({
+						title: "" + err.errMsg,
+						icon: "none"
+					})
+				}
 			})
 		},
-		fail: () => {
+		fail: (err) => {
 			uni.hideLoading()
-			uni.showToast({ title: '文件下载失败', icon: 'none' })
+			uni.showToast({
+				title: "" + err.errMsg,
+				icon: "none"
+			})
 		}
 	})
 	// #endif

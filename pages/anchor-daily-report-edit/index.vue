@@ -11,6 +11,12 @@
 			<view class="topbar-holder"></view>
 		</view>
 
+		<!-- 填写进度 / 最近保存时间：长表单全程可见 -->
+		<view v-if="!locked" class="form-progress">
+			<view class="fp-bar"><i :style="{ width: progressPercent + '%' }"></i></view>
+			<text class="fp-text">必填进度 {{ progressDone }}/{{ progressTotal }} · {{ savedText }}</text>
+		</view>
+
 		<scroll-view scroll-y class="gf-scroll">
 			<view class="gf-pad">
 				<!-- 状态提示 -->
@@ -369,6 +375,7 @@
 				loading: false,
 				saving: false,
 				submitting: false,
+				lastSavedAt: 0,
 				platformOptions: ['视频号', '抖音', '小红书', '快手'],
 				salesOptions: ['带货', '不带货'],
 				complianceOptions: ['无', '有']
@@ -409,6 +416,38 @@
 			},
 			canChangeTemplate() {
 				return !this.locked && !this.hasRemoteRecord
+			},
+			/** 必填项清单：用于顶部进度条，给长表单持续反馈 */
+			progressItems() {
+				const f = this.form || {}
+				const filled = (v) => String(v === undefined || v === null ? '' : v).trim() !== ''
+				const items = [filled(f.date)]
+				if (this.isSimple) {
+					items.push(filled(f.summary), filled(f.plan))
+				} else if (this.isPeriod) {
+					items.push(filled(f.summary), filled(f.goalAchievement), filled(f.plan), filled(f.nextFocus))
+				} else {
+					items.push(filled(f.name), filled(f.team), filled(f.compliance))
+					const s0 = (f.sessions && f.sessions[0]) || {}
+					items.push(filled(s0.account), filled(s0.time))
+				}
+				return items
+			},
+			progressTotal() {
+				return this.progressItems.length
+			},
+			progressDone() {
+				return this.progressItems.filter(Boolean).length
+			},
+			progressPercent() {
+				if (!this.progressTotal) return 0
+				return Math.round((this.progressDone / this.progressTotal) * 100)
+			},
+			savedText() {
+				if (!this.lastSavedAt) return '尚未保存'
+				const d = new Date(this.lastSavedAt)
+				const p = (n) => (n < 10 ? '0' + n : '' + n)
+				return '上次保存 ' + p(d.getHours()) + ':' + p(d.getMinutes())
 			}
 		},
 		onLoad(q) {
@@ -452,12 +491,14 @@
 			},
 			persistLocalDraft() {
 				if (!this.tplKey) return
+				const savedAt = Date.now()
 				try {
 					uni.setStorageSync(this.draftKey(), JSON.stringify({
 						template_key: this.tplKey,
-						saved_at: Date.now(),
+						saved_at: savedAt,
 						data: JSON.parse(JSON.stringify(this.form))
 					}))
+					this.lastSavedAt = savedAt
 				} catch (e) {}
 			},
 			readLocalDraft(key) {
@@ -466,7 +507,10 @@
 					if (!raw) return null
 					const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
 					if (!parsed || typeof parsed !== 'object') return null
-					if (parsed.template_key === key && parsed.data && typeof parsed.data === 'object') return parsed.data
+					if (parsed.template_key === key && parsed.data && typeof parsed.data === 'object') {
+						if (parsed.saved_at) this.lastSavedAt = Number(parsed.saved_at) || 0
+						return parsed.data
+					}
 					if (parsed.date) return parsed
 				} catch (e) {}
 				return null
@@ -638,9 +682,10 @@
 					await saveDailyDraft(this.buildPayload())
 					this.hasRemoteRecord = true
 					this.localRestored = false
-					uni.showToast({ title: '草稿已保存', icon: 'success' })
+					this.lastSavedAt = Date.now()
+					uni.showToast({ title: '草稿已保存 ' + this.savedText.replace('上次保存 ', ''), icon: 'success' })
 				} catch (e) {
-					uni.showToast({ title: '后端同步失败，草稿已存本地', icon: 'none' })
+					uni.showToast({ title: '已暂存本机 ' + this.savedText.replace('上次保存 ', '') + '，后端未同步', icon: 'none' })
 				} finally {
 					this.saving = false
 				}
@@ -649,12 +694,27 @@
 				if (this.locked || this.saving || this.submitting) return
 				const err = validateReport(this.tplKey, this.form)
 				if (err) {
-					uni.showToast({ title: err, icon: 'none' })
+					// 长表单校验失败给出明确弹窗，并引导回到未完成处，避免只闪一下 toast
+					uni.showModal({
+						title: '还有必填项未完成',
+						content: err + '\n当前必填进度 ' + this.progressDone + '/' + this.progressTotal + '，请补充后再提交。',
+						showCancel: false,
+						confirmText: '去补充'
+					})
 					return
 				}
+				const periodLine = this.isPeriod ? '期间：' + (this.isWeek ? formatReportPeriod('weekly', this.form.date) : this.monthValue) : '日期：' + (this.form.date || '')
+				const attachCount = (this.form && this.form.attachments && this.form.attachments.length) || 0
+				const content = [
+					'模板：' + this.meta.name,
+					periodLine,
+					'必填完成度：' + this.progressDone + '/' + this.progressTotal + '（' + this.progressPercent + '%）' + (attachCount ? ' · 附件 ' + attachCount + ' 个' : ''),
+					'',
+					'提交后将锁定，不能再修改或重复提交；如需修改需主管退回。'
+				].join('\n')
 				uni.showModal({
 					title: '确认正式提交？',
-					content: this.meta.name + '提交后将锁定，不能再修改或重复提交；如需修改需主管退回。',
+					content,
 					confirmText: '确认提交',
 					cancelText: '再检查一下',
 					success: (res) => {
@@ -712,6 +772,38 @@
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
+	}
+
+	/* 顶部必填进度条 */
+	.form-progress {
+		display: flex;
+		align-items: center;
+		gap: 14rpx;
+		padding: 10rpx 28rpx;
+		background: #fffdf7;
+		border-bottom: 1rpx solid $gf-line-soft;
+	}
+
+	.fp-bar {
+		flex: 1;
+		height: 8rpx;
+		border-radius: 999rpx;
+		background: rgba(58, 74, 82, 0.1);
+		overflow: hidden;
+
+		i {
+			display: block;
+			height: 100%;
+			background: linear-gradient(90deg, $gf-gold 0%, $gf-cinnabar 100%);
+			border-radius: 999rpx;
+			transition: width 0.2s ease;
+		}
+	}
+
+	.fp-text {
+		font-size: 20rpx;
+		color: $gf-ink-3;
+		white-space: nowrap;
 	}
 
 	.topbar-holder {

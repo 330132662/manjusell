@@ -72,6 +72,23 @@
 					</view>
 				</view>
 
+				<!-- 消息中心（通用入口：聚合主播消息与客服待办） -->
+				<view class="entry-card message" @click="goMessages">
+					<view class="entry-card-hd">
+						<view class="entry-seal message">信</view>
+						<view class="entry-card-hd-txt">
+							<text class="entry-card-title">消息中心<text v-if="mcUnread > 0" class="entry-badge">{{ mcUnread > 99 ? '99+' : mcUnread }}</text></text>
+							<text class="entry-card-en">MESSAGE · 未读汇总</text>
+						</view>
+						<text class="entry-arrow">›</text>
+					</view>
+					<text class="entry-card-desc">集中查看主播消息与客服未读会话，按业务分组展示未读数</text>
+					<view class="entry-card-tags">
+						<text class="gf-tag gf-tag-red">主播消息</text>
+						<text class="gf-tag gf-tag-gold">客服待办</text>
+					</view>
+				</view>
+
 				<!-- 通用设置 -->
 				<view class="entry-card general" @click="goSettings">
 					<view class="entry-card-hd">
@@ -137,12 +154,18 @@
 		data() {
 			return {
 				// 入口按当前账号的接口权限动态展示；接口异常时保留上次缓存/默认全展示，由后端权限中间件兜底
-				entries: { ...DEFAULT_ENTRIES }
+				entries: { ...DEFAULT_ENTRIES },
+				mcUnread: 0
 			}
 		},
 		onShow() {
 			this.applyCachedEntries()
 			this.loadEntries()
+			try {
+				this.mcUnread = Number(uni.getStorageSync('message_center_unread_v1')) || 0
+			} catch (e) {
+				this.mcUnread = 0
+			}
 		},
 		methods: {
 			applyCachedEntries() {
@@ -185,6 +208,12 @@
 				uni.navigateTo({
 					url: '/pages/general-settings/index',
 					fail: () => uni.reLaunch({ url: '/pages/general-settings/index' })
+				})
+			},
+			goMessages() {
+				uni.navigateTo({
+					url: '/pages/message-center/index',
+					fail: () => uni.reLaunch({ url: '/pages/message-center/index' })
 				})
 			}
 		}
@@ -324,6 +353,26 @@
 			border: 2rpx solid $gf-gold;
 			background: rgba(201, 162, 75, 0.1);
 		}
+
+		&.message {
+			color: $gf-cinnabar;
+			border: 2rpx solid $gf-cinnabar;
+			background: rgba(178, 58, 46, 0.06);
+		}
+	}
+
+	.entry-badge {
+		display: inline-block;
+		margin-left: 10rpx;
+		padding: 2rpx 12rpx;
+		border-radius: 999rpx;
+		background: $gf-cinnabar;
+		color: #fffdf7;
+		font-family: system-ui, -apple-system, sans-serif;
+		font-size: 20rpx;
+		font-weight: 600;
+		line-height: 1.5;
+		vertical-align: middle;
 	}
 
 	.entry-card-hd-txt {

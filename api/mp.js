@@ -206,13 +206,13 @@ export async function getWorkbench() {
 			// 未读通知（后端聚合已返回 unread）
 			// 待办清单：仍按本地 storage 驱动（写操作、审批等后端还没补）
 			if (s.swapInvite && s.swapInvite.st === '待处理' && s.swapInvite.to === me().id) {
-				todos.push({ icon: '换', title: '换班邀请', desc: s.swapInvite.fromName + ' 想与你换班', url: '/pages/swap-invite/index', type: 'purple' })
+				todos.push({ icon: '换', title: '换班邀请', desc: s.swapInvite.fromName + ' 想与你换班', url: '/pages/swap-invite/index', type: 'purple', group: 'now', due: '今天' })
 			}
 			if (s.payroll.st === '待确认') {
-				todos.push({ icon: '薪', title: '工资条待确认', desc: s.payroll.period + ' 月 · 实发 ' + money(s.payroll.net), url: '/pages/anchor-payslip/index', type: 'gold' })
+				todos.push({ icon: '薪', title: '工资条待确认', desc: s.payroll.period + ' 月 · 实发 ' + money(s.payroll.net), url: '/pages/anchor-payslip/index', type: 'gold', group: 'week', due: '本周' })
 			}
 			if (unsignedDocs().length) {
-				todos.push({ icon: '制', title: '制度待签收', desc: unsignedDocs().map((d) => d.name).join('、'), url: '/pages/anchor-rules/index', type: 'gray' })
+				todos.push({ icon: '制', title: '制度待签收', desc: unsignedDocs().map((d) => d.name).join('、'), url: '/pages/anchor-rules/index', type: 'gray', group: 'later', due: '了解' })
 			}
 			const localProfile = me()
 			return {
@@ -258,30 +258,32 @@ export async function getWorkbench() {
 			title: '换班邀请',
 			desc: s.swapInvite.fromName + ' 想与你换班',
 			url: '/pages/swap-invite/index',
-			type: 'purple'
+			type: 'purple',
+			group: 'now',
+			due: '今天'
 		})
 	}
 	if (me().pos === '组长') {
 		const pendCount = s.team.plans.filter((p) => p.status === '待确认' && !p.obj).length
 		if (pendCount) {
-			todos.push({ icon: '排', title: '本组排班待确认', desc: pendCount + ' 个班次 · 周六 18:00 截止', url: '/pages/team-schedule/index', type: 'ink' })
+			todos.push({ icon: '排', title: '本组排班待确认', desc: pendCount + ' 个班次 · 周六 18:00 截止', url: '/pages/team-schedule/index', type: 'ink', group: 'now', due: '今天' })
 		}
 	}
-	if (pend) todos.push({ icon: '录', title: '录入本场数据', desc: 'UV / 峰值 / 下播前在线 + 截图', url: '/pages/anchor-live-data/index?id=' + pend.id, type: 'gold' })
+	if (pend) todos.push({ icon: '录', title: '录入本场数据', desc: 'UV / 峰值 / 下播前在线 + 截图', url: '/pages/anchor-live-data/index?id=' + pend.id, type: 'gold', group: 'now', due: '今天' })
 	// 工作汇报属于通用功能，入口统一放在功能选择页(pages/entry/index)，不再挂到主播工作台待办
 	const hasEndedToday = s.sessions.some((x) => x.endAt >= todayStart() && x.anchorId === me().id)
 	if (s.payroll.st === '待确认') {
-		todos.push({ icon: '薪', title: '工资条待确认', desc: s.payroll.period + ' 月 · 实发 ' + money(s.payroll.net), url: '/pages/anchor-payslip/index', type: 'gold' })
+		todos.push({ icon: '薪', title: '工资条待确认', desc: s.payroll.period + ' 月 · 实发 ' + money(s.payroll.net), url: '/pages/anchor-payslip/index', type: 'gold', group: 'week', due: '本周' })
 	}
 	appealableViolations().forEach((v) => {
-		todos.push({ icon: '诉', title: '违规可申诉', desc: v.level + ' · 剩 ' + Math.ceil((DAY - (nowTs() - v.at)) / HOUR) + ' 小时', url: '/pages/anchor-violations/index', type: 'red' })
+		todos.push({ icon: '诉', title: '违规可申诉', desc: v.level + ' · 剩 ' + Math.ceil((DAY - (nowTs() - v.at)) / HOUR) + ' 小时', url: '/pages/anchor-violations/index', type: 'red', group: 'week', due: '48 小时内' })
 	})
 	if (s.okr && s.okr.st === '待签收') {
-		todos.push({ icon: '标', title: 'OKR 待签收', desc: s.okr.o, url: '/pages/anchor-okr/index', type: 'ink' })
+		todos.push({ icon: '标', title: 'OKR 待签收', desc: s.okr.o, url: '/pages/anchor-okr/index', type: 'ink', group: 'week', due: '本周' })
 	}
 	const uns = unsignedDocs()
 	if (uns.length) {
-		todos.push({ icon: '制', title: '制度待签收', desc: uns.map((d) => d.name).join('、'), url: '/pages/anchor-rules/index', type: 'gray' })
+		todos.push({ icon: '制', title: '制度待签收', desc: uns.map((d) => d.name).join('、'), url: '/pages/anchor-rules/index', type: 'gray', group: 'later', due: '了解' })
 	}
 
 	return {

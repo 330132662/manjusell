@@ -156,7 +156,13 @@
 							uni.chooseMessageFile({
 								count: remain,
 								type: 'all',
-								success: (res) => this.handlePicked(res.tempFiles || [])
+								success: (res) => this.handlePicked(res.tempFiles || []),
+								fail: (err) => {
+									uni.showToast({
+										title: "" + err.errMsg,
+										icon: "none"
+									})
+								}
 							})
 						} else {
 							this.chooseImages(remain)
@@ -175,7 +181,13 @@
 							uni.chooseFile({
 								count: remain,
 								type: 'all',
-								success: (res) => this.handlePicked(res.tempFiles || [])
+								success: (res) => this.handlePicked(res.tempFiles || []),
+								fail: (err) => {
+									uni.showToast({
+										title: "" + err.errMsg,
+										icon: "none"
+									})
+								}
 							})
 						} else {
 							uni.showToast({ title: '当前端暂不支持选择文件，请先选择图片', icon: 'none' })
@@ -196,6 +208,12 @@
 							type: (f.type || '') || 'image/*'
 						}))
 						this.handlePicked(files)
+					},
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
 					}
 				})
 			},

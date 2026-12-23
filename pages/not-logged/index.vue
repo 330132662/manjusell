@@ -380,9 +380,10 @@
 						})
 					}, 500)
 				} catch (e) {
+					// uni.login 走 fail 时抛出的是 { errMsg }, 优先把 errMsg 提示出来
 					uni.showToast({
-						title: (e && e.message) || '登录失败，请重试',
-						icon: 'none'
+						title: (e && (e.errMsg || e.message)) || '登录失败，请重试',
+						icon: "none"
 					})
 				} finally {
 					this.studentLogging = false

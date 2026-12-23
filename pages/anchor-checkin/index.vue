@@ -378,6 +378,10 @@
 		} catch (e) {
 			// 非小程序/H5 不支持或无授权等，走手动选择
 			scanHint.value = '当前环境不支持扫码，请直接手动选择房间号'
+			uni.showToast({
+				title: "" + (e && e.errMsg),
+				icon: "none"
+			})
 			return
 		}
 

@@ -14,7 +14,7 @@
 						<text v-if="profile.probation" class="gf-hero-tag warn">试用期</text>
 					</view>
 				</view>
-				<view class="gf-hero-bell" @click="go('/pages/anchor-messages/index')">
+				<view class="gf-hero-bell" @click="go('/pages/message-center/index')">
 					信
 					<i v-if="unread > 0"></i>
 				</view>
@@ -74,6 +74,22 @@
 
 		<scroll-view scroll-y class="gf-scroll">
 			<view class="gf-pad">
+				<!-- 首屏加载骨架 / 加载失败（页面级错误态 + 重试） -->
+				<view v-if="loading && !loaded" class="gf-card">
+					<status-view type="loading" :rows="4" title="正在加载工作台…" />
+				</view>
+				<view v-else-if="loadError && !loaded" class="gf-card">
+					<status-view
+						type="error"
+						title="工作台加载失败"
+						:desc="loadError"
+						action-text="重新加载"
+						extra-text="如提示无权限，请联系管理员开通"
+						@action="retryLoad"
+						@extra="copyDiag"
+					/>
+				</view>
+				<template v-if="loaded">
 				<!-- ===== 今日排班 ===== -->
 				<view class="gf-card">
 					<view class="gf-card-title">
@@ -141,28 +157,43 @@
 					</view>
 				</view>
 
-				<!-- ===== 待办 ===== -->
-				<view class="gf-card">
+				<!-- ===== 待办（按优先级分组 + 今日进度 + 本地勾选完成） ===== -->
+				<view class="gf-card todo-card">
 					<view class="gf-card-title">
 						<text>待办</text>
-						<text v-if="todos.length" class="todo-count">{{ todos.length }}</text>
+						<text v-if="todos.length" class="todo-count">{{ doneTodoCount }}/{{ todos.length }}</text>
 					</view>
-					<view v-if="todos.length">
-						<view v-for="(t, i) in todos" :key="i" class="gf-li" @click="go(t.url)">
-							<view class="gf-li-ico" :class="t.type === 'red' ? 'red' : t.type === 'ink' ? 'ink' : ''">{{ t.icon }}</view>
-							<view class="gf-li-main">
-								<text class="gf-li-t">{{ t.title }}</text>
-								<text class="gf-li-d">{{ t.desc }}</text>
-							</view>
-							<text class="gf-li-go">›</text>
+					<template v-if="todos.length">
+						<view class="todo-progress">
+							<view class="todo-progress-bar"><i :style="{ width: todoPercent + '%' }"></i></view>
+							<text class="todo-progress-t">{{ todoPercent >= 100 ? '待办已全部勾选，辛苦啦' : '已完成 ' + doneTodoCount + ' 项 · 还剩 ' + (todos.length - doneTodoCount) + ' 项' }}</text>
 						</view>
-					</view>
+						<view v-for="g in todoGroups" :key="g.key" class="todo-group">
+							<text class="todo-group-title">{{ g.label }} · {{ g.items.length }}</text>
+							<view
+								v-for="t in g.items"
+								:key="t.key"
+								class="gf-li todo-item"
+								:class="{ done: t.done }"
+								@click="go(t.url)"
+							>
+								<view class="gf-li-ico" :class="t.type === 'red' ? 'red' : t.type === 'ink' ? 'ink' : ''">{{ t.icon }}</view>
+								<view class="gf-li-main">
+									<text class="gf-li-t">{{ t.title }}</text>
+									<text class="gf-li-d">{{ t.desc }}</text>
+								</view>
+								<text v-if="t.due" class="todo-due">{{ t.due }}</text>
+								<view class="todo-check" :class="{ on: t.done }" @click.stop="toggleDone(t)">{{ t.done ? '✓' : '' }}</view>
+							</view>
+						</view>
+					</template>
 					<view v-else class="gf-state small">
-						<text class="gf-state-text">暂无待办</text>
+						<text class="gf-state-text">今日暂无待办，可提前处理本周事项</text>
 					</view>
 				</view>
 
 				<view class="gf-hint gf-hint-c">数据实时同步 · 以真实扫码开播为准</view>
+				</template>
 			</view>
 		</scroll-view>
 
@@ -205,14 +236,20 @@
 
 <script>
 	import GfTabbar from '@/components/gf-tabbar/gf-tabbar.vue'
+	import StatusView from '@/components/status-view/index.vue'
 	import { getWorkbench, getCommission, getTeamBoard } from '@/api/mp'
 	import { wan, pct, money, clock as clockFmt, greetText, hmText } from '@/utils/mp-format'
 	import { isLogged } from '@/utils/auth'
+	import { formatErrorDiagnostic } from '@/utils/request'
 
 	export default {
-		components: { GfTabbar },
+		components: { GfTabbar, StatusView },
 		data() {
 			return {
+				loading: false,
+				loaded: false,
+				loadError: '',
+				doneMap: {},
 				profile: {},
 				todayPlans: [],
 				stats: { todayOrders: 0, todayGmv: 0, monthGmv: 0, tierRate: 0.05, nextTier: null, tierGap: 0 },
@@ -278,6 +315,35 @@
 					}
 				}
 				return { type: 'none' }
+			},
+			/** 待办按优先级分组：今日必做 > 本周截止 > 了解即可，并合并本地勾选完成态 */
+			todoGroups() {
+				const defs = [
+					{ key: 'now', label: '今日必做' },
+					{ key: 'week', label: '本周截止' },
+					{ key: 'later', label: '了解即可' }
+				]
+				const buckets = { now: [], week: [], later: [] }
+				this.todos.forEach((t, idx) => {
+					const key = t.title || 'todo_' + idx
+					const g = buckets[t.group] ? t.group : 'week'
+					buckets[g].push({
+						...t,
+						key,
+						done: !!this.doneMap[key],
+						due: t.due || (g === 'now' ? '今天' : g === 'week' ? '本周' : '了解')
+					})
+				})
+				return defs
+					.map((d) => ({ ...d, items: buckets[d.key] }))
+					.filter((g) => g.items.length > 0)
+			},
+			doneTodoCount() {
+				return this.todos.reduce((n, t, idx) => n + (this.doneMap[t.title || 'todo_' + idx] ? 1 : 0), 0)
+			},
+			todoPercent() {
+				if (!this.todos.length) return 0
+				return Math.round((this.doneTodoCount / this.todos.length) * 100)
 			}
 		},
 		onLoad() {
@@ -290,6 +356,7 @@
 		},
 		onShow() {
 			if (!isLogged()) return
+			this.loadDone()
 			this.load()
 			if (this.timer) clearInterval(this.timer)
 			this.timer = setInterval(() => {
@@ -307,7 +374,48 @@
 			wan,
 			pct,
 			money,
+			doneStorageKey() {
+				const d = new Date()
+				const p = (n) => (n < 10 ? '0' + n : '' + n)
+				return 'anchor_todo_done_' + d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
+			},
+			loadDone() {
+				try {
+					const raw = uni.getStorageSync(this.doneStorageKey())
+					this.doneMap = raw && typeof raw === 'object' ? raw : {}
+				} catch (e) {
+					this.doneMap = {}
+				}
+			},
+			saveDone() {
+				try {
+					uni.setStorageSync(this.doneStorageKey(), this.doneMap)
+				} catch (e) {}
+			},
+			toggleDone(t) {
+				const key = t.key || t.title
+				if (!key) return
+				const next = { ...this.doneMap }
+				if (next[key]) delete next[key]
+				else next[key] = true
+				this.doneMap = next
+				this.saveDone()
+			},
+			retryLoad() {
+				this.loadError = ''
+				this.load()
+			},
+			copyDiag() {
+				const text = this.loadError || '工作台加载失败'
+				uni.setClipboardData({
+					data: text,
+					success: () => uni.showToast({ title: '已复制，可发给管理员', icon: 'none' })
+				})
+			},
 			async load() {
+				if (this.loading) return
+				this.loading = true
+				this.loadError = ''
 				try {
 					const d = await getWorkbench()
 					this.profile = d.profile
@@ -320,18 +428,30 @@
 					this.pending = d.pending
 					this.nextPlan = d.nextPlan
 					this.badges = d.badges
+					this.loaded = true
 					if (d.leader) {
-						const t = await getTeamBoard()
-						if (!t.forbidden) {
-							this.team = {
-								eff: t.eff,
-								effK: t.effK,
-								liveCount: t.members.filter((m) => m.live).length
+						try {
+							const t = await getTeamBoard()
+							if (!t.forbidden) {
+								this.team = {
+									eff: t.eff,
+									effK: t.effK,
+									liveCount: t.members.filter((m) => m.live).length
+								}
 							}
+						} catch (e) {
+							// 团队看板失败不影响首页主体
 						}
 					}
 				} catch (e) {
-					uni.showToast({ title: e.message || '加载失败', icon: 'none' })
+					if (!this.loaded) {
+						// 首屏失败：展示页面级错误态 + 重试，不再只弹一闪而过的 toast
+						this.loadError = formatErrorDiagnostic(e)
+					} else {
+						uni.showToast({ title: (e && e.message) || '数据刷新失败', icon: 'none' })
+					}
+				} finally {
+					this.loading = false
 				}
 			},
 			async openCommission() {
@@ -434,5 +554,90 @@
 
 	.est-note {
 		margin: 20rpx 0 0;
+	}
+
+	/* ===== 待办分组 / 进度 / 勾选 ===== */
+	.todo-progress {
+		display: flex;
+		align-items: center;
+		gap: 14rpx;
+		margin: 4rpx 0 14rpx;
+	}
+
+	.todo-progress-bar {
+		flex: 1;
+		height: 10rpx;
+		border-radius: 999rpx;
+		background: rgba(58, 74, 82, 0.1);
+		overflow: hidden;
+
+		i {
+			display: block;
+			height: 100%;
+			background: linear-gradient(90deg, $gf-gold 0%, $gf-cinnabar 100%);
+			border-radius: 999rpx;
+			transition: width 0.2s ease;
+		}
+	}
+
+	.todo-progress-t {
+		font-size: 21rpx;
+		color: $gf-ink-3;
+		white-space: nowrap;
+	}
+
+	.todo-group {
+		margin-top: 10rpx;
+	}
+
+	.todo-group-title {
+		display: block;
+		margin: 8rpx 0 4rpx;
+		font-size: 21rpx;
+		color: $gf-ink-3;
+		letter-spacing: 1rpx;
+	}
+
+	.todo-item {
+		&.done {
+			.gf-li-t {
+				text-decoration: line-through;
+				color: $gf-ink-3;
+			}
+			.gf-li-d {
+				opacity: 0.6;
+			}
+			.gf-li-ico {
+				opacity: 0.45;
+			}
+		}
+	}
+
+	.todo-due {
+		flex-shrink: 0;
+		margin-right: 10rpx;
+		padding: 4rpx 12rpx;
+		border-radius: 8rpx;
+		font-size: 20rpx;
+		color: $gf-cinnabar;
+		background: rgba(178, 58, 46, 0.08);
+	}
+
+	.todo-check {
+		flex-shrink: 0;
+		width: 40rpx;
+		height: 40rpx;
+		line-height: 36rpx;
+		text-align: center;
+		border-radius: 50%;
+		border: 2rpx solid rgba(140, 130, 116, 0.5);
+		font-size: 24rpx;
+		color: #fffdf7;
+		box-sizing: border-box;
+
+		&.on {
+			background: #3f6e54;
+			border-color: #3f6e54;
+		}
 	}
 </style>

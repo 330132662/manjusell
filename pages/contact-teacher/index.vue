@@ -151,7 +151,6 @@
 					return
 				}
 				// 该接口要求必须在点击行为中调用（此处即点击事件回调内）
-				uni.openCustomerServiceChat()
 				wx.openCustomerServiceChat({
 					extInfo: {
 						url: TECH_TEACHER_KF_URL
@@ -182,7 +181,13 @@
 					success: () => uni.showToast({
 						title: '链接已复制',
 						icon: 'none'
-					})
+					}),
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
 				})
 			},
 			goBack() {

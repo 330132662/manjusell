@@ -86,7 +86,13 @@ export const shareMixin = {
 			}
 			uni.setClipboardData({
 				data: url,
-				success: () => uni.showToast({ title: '链接已复制', icon: 'none' })
+				success: () => uni.showToast({ title: '链接已复制', icon: 'none' }),
+				fail: (err) => {
+					uni.showToast({
+						title: "" + err.errMsg,
+						icon: "none"
+					})
+				}
 			})
 		}
 	}

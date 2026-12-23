@@ -241,7 +241,16 @@
 			goBack() { backToEntry() },
 			copyText(text) {
 				if (!text) return
-				uni.setClipboardData({ data: String(text), success: () => uni.showToast({ title: '已复制', icon: 'none' }) })
+				uni.setClipboardData({
+					data: String(text),
+					success: () => uni.showToast({ title: '已复制', icon: 'none' }),
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
+				})
 			},
 			shortId(id) {
 				const s = String(id || '')
@@ -452,7 +461,13 @@
 					const text = lines.join('\n')
 					uni.setClipboardData({
 						data: text,
-						success: () => uni.showToast({ title: '已复制 ' + items.length + ' 条对话到剪贴板', icon: 'none' })
+						success: () => uni.showToast({ title: '已复制 ' + items.length + ' 条对话到剪贴板', icon: 'none' }),
+						fail: (err) => {
+							uni.showToast({
+								title: "" + err.errMsg,
+								icon: "none"
+							})
+						}
 					})
 				} catch (e) {
 					uni.showToast({ title: '导出失败：' + ((e && e.message) || '未知错误'), icon: 'none' })

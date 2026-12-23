@@ -115,8 +115,11 @@
 						const hit = this.rooms.find((r) => code.indexOf(String(r.no)) >= 0)
 						this.toVerify(hit ? hit.id : this.roomId)
 					},
-					fail: () => {
-						uni.showToast({ title: '未识别到房间码', icon: 'none' })
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
 					}
 				})
 				// #endif

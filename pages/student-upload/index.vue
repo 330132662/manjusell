@@ -183,6 +183,12 @@
 					success: (res) => {
 						const files = (res && res.tempFiles) || []
 						files.forEach((f) => this.addItem(f.tempFilePath || f.path, f.size, f.duration, f.name))
+					},
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
 					}
 				})
 				// #endif
@@ -196,6 +202,12 @@
 						const path = (res && res.tempFilePath) || ''
 						const name = (file && file.name) || ''
 						this.addItem(path, res && res.size, res && res.duration, name)
+					},
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
 					}
 				})
 				// #endif

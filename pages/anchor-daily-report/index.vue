@@ -52,8 +52,11 @@
 						>{{ f.label }}</view>
 					</view>
 
-					<view v-if="loading && !list.length" class="rec-empty">加载中…</view>
-					<view v-else-if="!list.length" class="rec-empty">暂无汇报记录</view>
+					<view v-if="loading && !list.length" class="gf-card"><status-view type="loading" :rows="3" title="正在加载汇报记录…" /></view>
+					<view v-else-if="loadError && !list.length" class="gf-card">
+						<status-view type="error" title="汇报记录加载失败" :desc="loadError" action-text="重新加载" @action="retryLoad" />
+					</view>
+					<view v-else-if="!list.length" class="gf-card"><status-view type="empty" title="还没有汇报记录" desc="点击上方模板开始填写，提交后会展示在这里" /></view>
 					<view v-else>
 						<view v-for="r in list" :key="r.id" class="rec" @click="goDetail(r)">
 							<view class="rec-head">
@@ -90,9 +93,14 @@
 	import { getWorkGroups, formatReportPeriod, reportStatusView } from '@/utils/daily-report'
 	import { goBack } from '@/utils/nav'
 
+	import StatusView from '@/components/status-view/index.vue'
+	import { formatErrorDiagnostic } from '@/utils/request'
+
 	export default {
+		components: { StatusView },
 		data() {
 			return {
+				loadError: '',
 				workGroups: getWorkGroups(),
 				statusFilters: [
 					{ label: '全部', value: 0 },
@@ -126,7 +134,11 @@
 		},
 		methods: {
 			goBack() {
-				goBack('/pages/anchor-mine/index')
+				goBack('/pages/entry/index')
+			},
+			retryLoad() {
+				this.loadError = ''
+				this.load(true)
 			},
 			async loadMyUid() {
 				try {
@@ -195,6 +207,7 @@
 				}
 				const seq = ++this.reqSeq
 				this.loading = true
+				this.loadError = ''
 				try {
 					const params = { page: this.page, size: this.pageSize }
 					if (this.status) params.status = this.status
@@ -205,7 +218,7 @@
 					this.total = Number(res && res.total) || 0
 					this.scope = (res && res.scope) || 'self'
 				} catch (e) {
-					/* 失败提示已由 request 层统一 toast */
+					if (seq === this.reqSeq && !this.list.length) this.loadError = formatErrorDiagnostic(e)
 				} finally {
 					if (seq === this.reqSeq) this.loading = false
 				}

@@ -215,7 +215,16 @@
 			},
 			copyText(text) {
 				if (!text) return
-				uni.setClipboardData({ data: String(text), success: () => uni.showToast({ title: '已复制', icon: 'none' }) })
+				uni.setClipboardData({
+					data: String(text),
+					success: () => uni.showToast({ title: '已复制', icon: 'none' }),
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
+				})
 			},
 			// ---- 客服账号 ----
 			async loadAccounts() {
@@ -260,6 +269,12 @@
 						}).catch((e) => {
 							uni.showToast({ title: (e && e.message) || '头像上传失败', icon: 'none' })
 						}).finally(() => { this.avatarUploading = false })
+					},
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
 					}
 				})
 			},

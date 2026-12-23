@@ -1459,7 +1459,13 @@
 				const src = this.mediaSrc(m)
 				if (src) uni.previewImage({
 					urls: [src],
-					current: src
+					current: src,
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
 				})
 			},
 			async previewVideo(m) {
@@ -1566,7 +1572,13 @@
 					success: () => uni.showToast({
 						title: '文件地址已复制',
 						icon: 'none'
-					})
+					}),
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
 				})
 			},
 			openLink(m) {
@@ -1576,7 +1588,13 @@
 					success: () => uni.showToast({
 						title: '链接已复制',
 						icon: 'none'
-					})
+					}),
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
 				})
 			},
 			// 小程序卡片：移动端不能直接打开，复制 appid / pagepath 供技术人员排查
@@ -1598,7 +1616,13 @@
 					latitude: Number(c.latitude),
 					longitude: Number(c.longitude),
 					name: c.name,
-					address: c.address
+					address: c.address,
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
 				})
 			},
 
@@ -1711,6 +1735,12 @@
 							name: f.name || '文件',
 							path: f.path
 						})
+					},
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
 					}
 				})
 			},
@@ -1780,6 +1810,12 @@
 					count: 1,
 					success: (r) => {
 						this.miniForm.thumbPath = (r.tempFilePaths || [])[0] || ''
+					},
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
 					}
 				})
 			},
@@ -1970,7 +2006,13 @@
 					success: () => uni.showToast({
 						title: '已复制',
 						icon: 'none'
-					})
+					}),
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
 				})
 			},
 

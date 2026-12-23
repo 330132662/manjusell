@@ -217,7 +217,8 @@
 			window.location.href = getWxLoginUrl(backUrl)
 			// #endif
 		} catch (e) {
-			error.value = (e && e.message) || '登录失败，请重试'
+			// uni.login 走 fail 时抛出的是 { errMsg }, 优先把 errMsg 提示出来
+			error.value = (e && (e.errMsg || e.message)) || '登录失败，请重试'
 		} finally {
 			logging.value = false
 		}

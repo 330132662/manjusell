@@ -38,6 +38,55 @@ export function isUnauthorized() {
   return unauthorized
 }
 
+/* ===================== 错误分类与权限引导 =====================
+ * errType: permission(无权限) | auth(登录态) | network(网络/超时) | unknown
+ * 权限不足时不再只弹一条一闪而过的 toast，而是弹窗给出路：可复制诊断信息发给管理员。
+ */
+export function classifyError(msg, statusCode) {
+  const m = String(msg || '')
+  if (/缺少权限|没有权限|无权限|未在权限规则中登记|没有操作权限|no permission|forbidden/i.test(m)) return 'permission'
+  if (/登录已|重新登录|token|未登录/i.test(m)) return 'auth'
+  if (statusCode === 0 || /网络|timeout|超时|request:fail/i.test(m)) return 'network'
+  return 'unknown'
+}
+
+// 错误提示文案：对用户更友好，同时保留权限诊断信息（权限名/ID 由后端返回）
+export function friendlyErrorMessage(msg, errType) {
+  const m = String(msg || '')
+  if (errType === 'network') return '网络异常，请检查网络后重试'
+  return m || '请求失败，请稍后重试'
+}
+
+export function formatErrorDiagnostic(err) {
+  if (!err) return ''
+  const data = err.data && typeof err.data === 'object' ? '\n' + JSON.stringify(err.data) : ''
+  return `${err.message || '请求失败'}${err.url ? '\n接口：' + err.url : ''}${data}`
+}
+
+let permissionModalShowing = false
+export function showPermissionGuide(msg) {
+  if (permissionModalShowing) return
+  permissionModalShowing = true
+  const text = String(msg || '权限不足')
+  uni.showModal({
+    title: '权限不足',
+    content: text + '\n\n请联系管理员在「系统管理 → 角色管理」里为本账号的角色勾选对应菜单/按钮权限；也可点「复制信息」把这段提示发给管理员。',
+    confirmText: '复制信息',
+    cancelText: '知道了',
+    success: (r) => {
+      if (r.confirm) {
+        uni.setClipboardData({
+          data: text,
+          success: () => uni.showToast({ title: '已复制，可发给管理员', icon: 'none' })
+        })
+      }
+    },
+    complete: () => {
+      permissionModalShowing = false
+    }
+  })
+}
+
 /** 解除熔断（登录成功后内部自动调用，也可外部手动调用） */
 export function resetUnauthorized() {
   unauthorized = false
@@ -138,17 +187,33 @@ function request(options) {
           else if (!authFree) touchLoginSession()
           resolve(body.data)
         } else {
-          const msg = (body && body.message) || ('请求失败 (' + res.statusCode + ')')
-          uni.showToast({ title: msg, icon: 'none' })
+          const rawMsg = (body && body.message) || ('请求失败 (' + res.statusCode + ')')
+          const errType = classifyError(rawMsg, res.statusCode)
           // 失败响应的 data 也挂到 Error 上(如 checkIn 被拦时携带未下播记录 open_record)
-          const err = new Error(msg)
+          const err = new Error(friendlyErrorMessage(rawMsg, errType))
+          err.rawMessage = rawMsg
+          err.errType = errType
+          err.statusCode = res.statusCode
+          err.url = url
           err.data = body && body.data
+          if (errType === 'permission' && !silent401) {
+            // 权限不足：页面级 / 全局弹窗给出路（复制权限信息发给管理员），不再只 toast
+            showPermissionGuide(rawMsg)
+          } else {
+            uni.showToast({ title: err.message, icon: 'none', duration: errType === 'auth' ? 2500 : 2000 })
+          }
           reject(err)
         }
       },
       fail: (err) => {
-        uni.showToast({ title: '网络异常，请稍后重试', icon: 'none' })
-        reject(err)
+        const raw = (err && (err.errMsg || err.message)) || ''
+        const e = new Error('网络异常，请检查网络后重试')
+        e.errType = 'network'
+        e.rawMessage = raw
+        e.statusCode = 0
+        e.url = url
+        uni.showToast({ title: e.message, icon: 'none' })
+        reject(e)
       }
     })
   })

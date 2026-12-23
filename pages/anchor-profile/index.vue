@@ -304,6 +304,12 @@
 				} finally {
 					uploading.value = false
 				}
+			},
+			fail: (err) => {
+				uni.showToast({
+					title: "" + err.errMsg,
+					icon: "none"
+				})
 			}
 		})
 	}

@@ -88,7 +88,7 @@
 
 					<!-- 微信授权登录：管理员需先在「我的 → 微信绑定」绑定当前微信 -->
 					<view class="other-divider"><text>其他登录方式</text></view>
-					<text class="wx-tip">微信登录必须先在小程序进行密码登录后，绑定微信方可登录</text>
+					<text class="wx-tip">微信登录必须先在小程序进行密码登录后，绑定微信方可登录；未绑定请先使用账号密码登录 →「通用设置 → 微信绑定」</text>
 					<button
 						class="gf-btn gf-btn-block btn-wx"
 						:class="{ disabled: wxLogging || submitting }"
@@ -274,7 +274,8 @@ async function miniappWxLogin() {
 		const res = await miniappLogin(code)
 		handleWxLoginResult(res)
 	} catch (e) {
-		uni.showToast({ title: (e && e.message) || '微信授权登录失败，请重试', icon: 'none' })
+		// uni.login 走 fail 时抛出的是 { errMsg }, 优先把 errMsg 提示出来
+		uni.showToast({ title: (e && (e.errMsg || e.message)) || '微信授权登录失败，请重试', icon: 'none' })
 	} finally {
 		wxLogging.value = false
 	}
@@ -300,12 +301,14 @@ function handleWxLoginResult(res) {
 	if (!res || !res.token) {
 		throw new Error('登录票据无效或已过期，请重试')
 	}
-	// 只有绑定了管理员账号的微信才签发 admin_token，未绑定则给出明确提示
+	// 只有绑定了管理员账号的微信才签发 admin_token，未绑定则用弹窗给出可操作引导
 	if (!(res.is_admin && res.admin_token)) {
-		uni.showToast({
-			title: '该微信未绑定管理员账号，请先用账号密码登录，到「我的 → 微信绑定」完成绑定后再试',
-			icon: 'none',
-			duration: 3500
+		uni.showModal({
+			title: '该微信尚未绑定管理员账号',
+			content: '请先用账号密码登录工作台，进入「通用设置 → 微信绑定」完成绑定后，再使用微信授权登录。',
+			confirmText: '账号密码登录',
+			cancelText: '知道了',
+			showCancel: true
 		})
 		return
 	}

@@ -28,6 +28,14 @@
 			}
 		},
 		{
+			"path": "pages/message-center/index",
+			"style": {
+				"navigationBarTitleText": "消息中心",
+				"navigationStyle": "custom",
+				"enablePullDownRefresh": false
+			}
+		},
+		{
 			"path": "pages/general-settings/index",
 			"style": {
 				"navigationBarTitleText": "通用设置",
