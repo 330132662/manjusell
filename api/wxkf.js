@@ -110,7 +110,8 @@ export const getServicerList = (params) => get(`${P}/servicer/list`, params)
 
 // ===================== 快捷回复 =====================
 
-export const getQuickReplyList = () => get(`${P}/quickReply/list`)
+// 仅取启用条目(enabled=1): 停用的话术不在发送面板里展示
+export const getQuickReplyList = () => get(`${P}/quickReply/list`, { enabled: 1 })
 export const saveQuickReply = (params) => post(`${P}/quickReply/save`, params)
 export const deleteQuickReply = (params) => post(`${P}/quickReply/delete`, params)
 // 聚合发送: 后端按「先文本后图片」顺序发给当前访客, 文本可为空只发图片
