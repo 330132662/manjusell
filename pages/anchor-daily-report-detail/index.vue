@@ -35,7 +35,7 @@
 						</view>
 						<view class="gf-row">
 							<text class="gf-row-k">组别</text>
-							<text class="gf-row-v">{{ detail.team || data.team || '—' }}</text>
+							<text class="gf-row-v">{{ detail.team_name || data.team_name || '未分组' }}</text>
 						</view>
 						<view v-if="detail.submit_at" class="gf-row">
 							<text class="gf-row-k">提交时间</text>

@@ -64,7 +64,9 @@
 						</view>
 						<view class="gf-field">
 							<text class="gf-label">组别</text>
-							<input class="gf-input" v-model="form.team" :disabled="locked" placeholder="所属组别" />
+							<picker mode="selector" :range="deptOptions" range-key="name" :value="deptIndex" :disabled="locked" @change="onTeamChange">
+								<view class="gf-input pick-view" :class="{ locked }">{{ teamLabel }}</view>
+							</picker>
 						</view>
 					</view>
 					<view v-if="canChangeTemplate" class="tpl-switch" @click="changeTemplate">更换汇报模板 ›</view>
@@ -341,7 +343,7 @@
 </template>
 
 <script>
-	import { getMyDailyReport, saveDailyDraft, submitDailyReport } from '@/api/dailyReport'
+	import { getMyDailyReport, saveDailyDraft, submitDailyReport, getDailyReportDeptOptions } from '@/api/dailyReport'
 	import { getAnchorUserinfo } from '@/api/index'
 	import {
 		isTemplateKey,
@@ -376,6 +378,7 @@
 				saving: false,
 				submitting: false,
 				lastSavedAt: 0,
+				deptOptions: [{ id: 0, name: '未分组' }],
 				platformOptions: ['视频号', '抖音', '小红书', '快手'],
 				salesOptions: ['带货', '不带货'],
 				complianceOptions: ['无', '有']
@@ -417,6 +420,15 @@
 			canChangeTemplate() {
 				return !this.locked && !this.hasRemoteRecord
 			},
+			deptIndex() {
+				const id = Number(this.form.team) || 0
+				const i = this.deptOptions.findIndex((d) => Number(d.id) === id)
+				return i >= 0 ? i : 0
+			},
+			teamLabel() {
+				const hit = this.deptOptions.find((d) => Number(d.id) === (Number(this.form.team) || 0))
+				return hit ? hit.name : (this.form.team_name || '未分组')
+			},
 			/** 必填项清单：用于顶部进度条，给长表单持续反馈 */
 			progressItems() {
 				const f = this.form || {}
@@ -427,7 +439,7 @@
 				} else if (this.isPeriod) {
 					items.push(filled(f.summary), filled(f.goalAchievement), filled(f.plan), filled(f.nextFocus))
 				} else {
-					items.push(filled(f.name), filled(f.team), filled(f.compliance))
+					items.push(filled(f.name), Number(f.team) > 0)
 					const s0 = (f.sessions && f.sessions[0]) || {}
 					items.push(filled(s0.account), filled(s0.time))
 				}
@@ -451,6 +463,39 @@
 			}
 		},
 		onLoad(q) {
+			this.loadDeptOptions().finally(() => {
+				this._applyLoad(q)
+			})
+		},
+		methods: {
+			async loadDeptOptions() {
+				try {
+					const d = await getDailyReportDeptOptions()
+					const list = (d && Array.isArray(d.list)) ? d.list : []
+					if (list.length) {
+						this.deptOptions = list.map((x) => ({ id: Number(x.id) || 0, name: String(x.name || '') }))
+					}
+				} catch (e) {
+					// 拉取失败保留默认「未分组」，不阻断填写
+				}
+			},
+			/** team 统一规范为数字部门ID：兼容旧草稿中的文本组别（按部门名匹配，匹配不到置0） */
+			normalizeTeam(v) {
+				if (typeof v === 'number') return v >= 0 ? v : 0
+				const s = String(v === undefined || v === null ? '' : v).trim()
+				if (!s) return 0
+				if (/^\d+$/.test(s)) return Number(s)
+				const hit = this.deptOptions.find((d) => d.name === s)
+				return hit ? Number(hit.id) : 0
+			},
+			onTeamChange(e) {
+				if (this.locked) return
+				const idx = Number(e && e.detail ? e.detail.value : 0) || 0
+				const hit = this.deptOptions[idx] || this.deptOptions[0]
+				this.form.team = Number(hit.id) || 0
+				this.form.team_name = hit.name
+			},
+			_applyLoad(q) {
 			const tpl = q && q.template ? String(q.template) : ''
 			if (!isTemplateKey(tpl)) {
 				uni.redirectTo({ url: '/pages/anchor-daily-report/index' })
@@ -464,7 +509,6 @@
 			this.activeDate = startDate
 			this.init(rawDate ? startDate : '')
 		},
-		methods: {
 			sessionConv,
 			rate: achieveRate,
 			goBack() {
@@ -534,6 +578,7 @@
 							fresh.date = this.activeDate
 							Object.assign(this.form, fresh)
 							applyRemoteData(this.tplKey, this.form, draft)
+							this.form.team = this.normalizeTeam(this.form.team)
 							this.form.date = this.normDate(this.form.date || this.activeDate)
 							this.activeDate = this.form.date
 							this.localRestored = true
@@ -563,6 +608,8 @@
 					fresh.date = anchor
 					Object.assign(this.form, fresh)
 					applyRemoteData(key, this.form, d.data || {})
+					this.form.team = this.normalizeTeam(d.team !== undefined ? d.team : this.form.team)
+					this.form.team_name = d.team_name || ''
 					this.form.date = this.normDate(this.form.date || anchor)
 					this.activeDate = this.form.date || anchor
 					this.reportId = Number(d.id || 0)
@@ -670,7 +717,7 @@
 					report_date: date,
 					template_key: key,
 					name: this.form.name || '',
-					team: this.form.team || '',
+					team: Number(this.form.team) || 0,
 					data_json: JSON.stringify(snapshot)
 				}
 			},
@@ -804,6 +851,23 @@
 		font-size: 20rpx;
 		color: $gf-ink-3;
 		white-space: nowrap;
+	}
+
+	.pick-view {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		line-height: 1.4;
+
+		&.locked {
+			opacity: 0.65;
+		}
+
+		&::after {
+			content: '▾';
+			font-size: 22rpx;
+			color: $gf-ink-3;
+		}
 	}
 
 	.topbar-holder {

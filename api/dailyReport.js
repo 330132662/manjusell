@@ -12,6 +12,11 @@ export function getMyDailyReport({ report_date, template_key = '' }) {
 	return get('/admin/dailyreport/mine', { report_date, template_key })
 }
 
+/** 组别（部门）下拉：来自部门表，按 weigh 升序，首项 0=未分组 */
+export function getDailyReportDeptOptions() {
+	return get('/admin/dailyreport/deptOptions')
+}
+
 /** 保存草稿（已提交不可再改） */
 export function saveDailyDraft({ report_date, template_key, name, team, data_json }) {
 	return post('/admin/dailyreport/saveDraft', { report_date, template_key, name, team, data_json })

@@ -65,7 +65,7 @@
 								<text class="gf-tag" :class="statusView(r).cls">{{ statusView(r).text }}</text>
 							</view>
 							<view class="rec-sub">
-								<text class="rec-sub-l">{{ r.name || '—' }} · {{ r.team || '—' }}</text>
+								<text class="rec-sub-l">{{ r.name || '—' }} · {{ r.team_name || '未分组' }}</text>
 								<text v-if="r.submit_at" class="rec-sub-r">提交 {{ r.submit_at }}</text>
 							</view>
 							<view v-if="returnReasonOf(r)" class="rec-return">退回原因：{{ returnReasonOf(r) }}</view>
