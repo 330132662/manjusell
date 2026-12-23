@@ -18,13 +18,13 @@ export function getDailyReportDeptOptions() {
 }
 
 /** 保存草稿（已提交不可再改） */
-export function saveDailyDraft({ report_date, template_key, name, team, data_json }) {
-	return post('/admin/dailyreport/saveDraft', { report_date, template_key, name, team, data_json })
+export function saveDailyDraft({ report_date, template_key, name, team, other = '', data_json }) {
+	return post('/admin/dailyreport/saveDraft', { report_date, template_key, name, team, other, data_json })
 }
 
 /** 正式提交（提交后锁定，不可修改 / 重复提交） */
-export function submitDailyReport({ report_date, template_key, name, team, data_json }) {
-	return post('/admin/dailyreport/submit', { report_date, template_key, name, team, data_json })
+export function submitDailyReport({ report_date, template_key, name, team, other = '', data_json }) {
+	return post('/admin/dailyreport/submit', { report_date, template_key, name, team, other, data_json })
 }
 
 /** 汇报列表（数据权限内：自己草稿+已提交；他人仅已提交） */

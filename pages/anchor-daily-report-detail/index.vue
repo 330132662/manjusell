@@ -144,6 +144,10 @@
 							<view class="gf-card-title"><text>需要的支持</text></view>
 							<text class="d-text">{{ showVal(data.support) }}</text>
 						</view>
+						<view v-if="isDay" class="gf-card">
+							<view class="gf-card-title"><text>其他</text></view>
+							<text class="d-text">{{ showVal(data.other) }}</text>
+						</view>
 					</template>
 
 					<!-- 附件 -->

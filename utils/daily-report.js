@@ -270,6 +270,7 @@ function createSimpleForm() {
 		summary: '',
 		plan: '',
 		support: '',
+		other: '',
 		attachments: []
 	}
 }
@@ -349,6 +350,7 @@ export function buildSnapshot(key, form) {
 			summary: f.summary || '',
 			plan: f.plan || '',
 			support: f.support || '',
+			other: f.other || '',
 			attachments: attachments
 		}
 	}

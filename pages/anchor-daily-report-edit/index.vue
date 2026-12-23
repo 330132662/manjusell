@@ -285,6 +285,10 @@
 							<text class="gf-label">需要的支持</text>
 							<textarea class="gf-textarea" v-model="form.support" :disabled="locked" :maxlength="2000" placeholder="需要哪些资源/协同/支持，没有可填“无”" />
 						</view>
+						<view class="gf-field">
+							<text class="gf-label">其他</text>
+							<textarea class="gf-textarea" v-model="form.other" :disabled="locked" :maxlength="1000" placeholder="其他需要补充说明的内容（选填）" />
+						</view>
 					</view>
 				</template>
 
@@ -608,6 +612,7 @@
 					fresh.date = anchor
 					Object.assign(this.form, fresh)
 					applyRemoteData(key, this.form, d.data || {})
+					if (key === 'simple' && d.other) this.form.other = d.other
 					this.form.team = this.normalizeTeam(d.team !== undefined ? d.team : this.form.team)
 					this.form.team_name = d.team_name || ''
 					this.form.date = this.normDate(this.form.date || anchor)
@@ -718,6 +723,7 @@
 					template_key: key,
 					name: this.form.name || '',
 					team: Number(this.form.team) || 0,
+					other: this.isSimple ? (this.form.other || '') : '',
 					data_json: JSON.stringify(snapshot)
 				}
 			},
