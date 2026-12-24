@@ -13,8 +13,8 @@
 			</view>
 		</view>
 
-		<!-- 值班状态条：与 PC 后台共用后端状态源 -->
-		<view class="gf-duty-bar">
+		<!-- 值班状态条：与 PC 后台共用后端状态源；临时关闭上下班功能，恢复时把 dutyFeatureEnable 改回 true -->
+		<view v-if="dutyFeatureEnable" class="gf-duty-bar">
 			<view class="gf-duty-left">
 				<text class="gf-duty-label">值班</text>
 				<text class="gf-duty-badge" :class="'is-' + dutyStatus">{{ dutyStatusText() }}</text>
@@ -385,6 +385,8 @@
 				moreVisible: false,
 				actionSheetVisible: false,
 				// 值班状态(与 PC 后台共用): 1=上线 2=挂起 3=下班
+				// 2026-12-24 临时关闭小程序上下班功能: 改回 true 即恢复状态条与切换
+				dutyFeatureEnable: false,
 				dutyStatus: 1,
 				dutySaving: false,
 				isCurrentService: true,
@@ -459,6 +461,7 @@
 				return ({ 1: '上线', 2: '挂起', 3: '下班' })[this.dutyStatus] || '上线'
 			},
 			async loadDutyStatus() {
+				if (!this.dutyFeatureEnable) return
 				try {
 					const res = await getKfDutyStatus()
 					if (res && res.status) this.dutyStatus = Number(res.status)
@@ -467,7 +470,7 @@
 				}
 			},
 			async changeDuty(status) {
-				if (this.dutySaving || status === this.dutyStatus) return
+				if (!this.dutyFeatureEnable || this.dutySaving || status === this.dutyStatus) return
 				if (status === 3) {
 					const ok = await new Promise((resolve) => {
 						uni.showModal({
