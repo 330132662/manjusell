@@ -1,0 +1,700 @@
+<template>
+	<page-shell>
+	</page-shell>
+</template>
+
+<script setup>
+	import TopTitle from '@/components/TopTitle.uvue'
+
+	const courseProgress = ref(35)
+	const expandedChapters = ref([])
+
+	const toggleChapter = (chapterId) => {
+		const index = expandedChapters.value.indexOf(chapterId)
+		if (index > -1) {
+			expandedChapters.value.splice(index, 1)
+		} else {
+			expandedChapters.value.push(chapterId)
+		}
+	}
+
+	const handlePlayVideo = () => {
+		uni.showToast({
+			title: '播放视频',
+			icon: 'none'
+		})
+	}
+
+	const handlePayment = () => {
+		uni.navigateTo({
+			url: '/pages/payment/index'
+		})
+	}
+</script>
+
+<style lang="scss" scoped>
+	@import '@/uni.scss';
+
+	.course-detail-container {
+		width: 100%;
+		min-height: 100vh;
+		background: $color-bg-surface;
+	}
+
+	/* 导航栏 */
+	.navbar {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		z-index: 999;
+		background: $color-bg-glass;
+		backdrop-filter: blur($glass-blur);
+		-webkit-backdrop-filter: blur($glass-blur);
+		border-bottom: 1px solid $color-border;
+		height: 64px;
+	}
+
+	.navbar-inner {
+		max-width: 750px;
+		margin: 0 auto;
+		padding: 0 16px;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		height: 100%;
+	}
+
+	.logo-text {
+		font-size: 16px;
+		font-weight: bold;
+		background: $gradient-primary;
+		-webkit-background-clip: text;
+		-webkit-text-fill-color: transparent;
+		background-clip: text;
+		font-family: $font-display;
+		letter-spacing: -0.02em;
+	}
+
+	.nav-links {
+		display: flex;
+		align-items: center;
+		gap: 24px;
+	}
+
+	.nav-link {
+		font-size: 14px;
+		font-weight: 500;
+		color: $color-text-secondary;
+	}
+
+	.nav-cta-btn {
+		padding: 10px 20px;
+		background: $gradient-primary;
+		border-radius: $radius-md;
+
+		.nav-cta-text {
+			font-size: 14px;
+			font-weight: 600;
+			color: $color-bg-elevated;
+		}
+	}
+
+	/* 课程进度条 */
+	.progress-bar-wrapper {
+		position: fixed;
+		top: 64px;
+		left: 0;
+		right: 0;
+		z-index: 998;
+		height: 4px;
+		background: $color-border-light;
+	}
+
+	.progress-bar {
+		width: 100%;
+		height: 100%;
+	}
+
+	.progress-fill {
+		height: 100%;
+		background: $gradient-primary;
+		border-radius: 0 4px 4px 0;
+	}
+
+	/* 主要内容 */
+	.main-content {
+		padding-top: 68px;
+		/* 导航栏+进度条高度 */
+	}
+
+	/* 分屏布局 */
+	.split-layout {
+		max-width: 750px;
+		margin: 0 auto;
+		padding: 16px;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+
+		@media (min-width: 768px) {
+			flex-direction: row;
+		}
+	}
+
+	.left-panel {
+		width: 100%;
+
+		@media (min-width: 768px) {
+			width: 55%;
+		}
+	}
+
+	.right-panel {
+		width: 100%;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+
+		@media (min-width: 768px) {
+			width: 45%;
+		}
+	}
+
+	/* 视频播放器 */
+	.video-player {
+		position: relative;
+		width: 100%;
+		border-radius: $radius-lg;
+		overflow: hidden;
+	}
+
+	.video-cover {
+		width: 100%;
+		height: 216px;
+	}
+
+	.play-button-overlay {
+		position: absolute;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.play-button {
+		width: 64px;
+		height: 64px;
+		background: $gradient-primary;
+		border-radius: $radius-full;
+		box-shadow: $glow-primary;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.chapter-overlay {
+		position: absolute;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		padding: 12px;
+		display: flex;
+		gap: 12px;
+		background: linear-gradient(transparent, rgba(26, 17, 10, 0.9));
+	}
+
+	.chapter-badge {
+		padding: 4px 12px;
+		border-radius: $radius-full;
+		background: rgba(255, 248, 240, 0.12);
+
+		.badge-text {
+			font-size: 12px;
+			font-weight: 600;
+			color: $color-bg-elevated;
+		}
+	}
+
+	.playing-badge {
+		background: $color-primary;
+	}
+
+	.time-badge {
+		background: rgba(255, 248, 240, 0.08);
+
+		.badge-text {
+			color: $color-text-secondary;
+		}
+	}
+
+	/* 课程标题 */
+	.course-title-section {
+		margin-top: 16px;
+	}
+
+	.course-main-title {
+		font-size: 32px;
+		font-weight: 800;
+		line-height: 1.15;
+		color: $color-text-primary;
+		font-family: $font-display;
+	}
+
+	.course-sub-title {
+		margin-top: 8px;
+		font-size: 16px;
+		font-weight: 500;
+		color: $color-text-secondary;
+	}
+
+	/* 课程统计栏 */
+	.course-stats {
+		padding: 16px;
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		flex-wrap: wrap;
+	}
+
+	.stat-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.stat-info {
+		font-size: 14px;
+		font-weight: 500;
+		color: $color-text-secondary;
+	}
+
+	/* 购买CTA+价格 */
+	.buy-cta {
+		padding: 24px;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+	}
+
+	.price-display {
+		display: flex;
+		align-items: baseline;
+		gap: 12px;
+		margin-bottom: 8px;
+	}
+
+	.current-price {
+		font-size: 32px;
+		font-weight: 800;
+		color: $color-text-primary;
+		font-family: $font-display;
+	}
+
+	.original-price {
+		font-size: 16px;
+		color: $color-text-muted;
+		text-decoration: line-through;
+	}
+
+	.discount-note {
+		font-size: 14px;
+		font-weight: 600;
+		color: $color-accent;
+		margin-bottom: 16px;
+	}
+
+	.buy-button {
+		width: 100%;
+		padding: 16px;
+		background: $gradient-primary;
+		border-radius: $radius-lg;
+		box-shadow: $glow-primary;
+
+		.buy-button-text {
+			font-size: 16px;
+			font-weight: bold;
+			color: $color-bg-elevated;
+		}
+	}
+
+	.payment-methods-note {
+		margin-top: 12px;
+		font-size: 12px;
+		color: $color-text-muted;
+		text-align: center;
+	}
+
+	/* 讲师介绍 */
+	.instructor-section {
+		max-width: 750px;
+		margin: 32px auto 0 auto;
+		padding: 0 16px;
+	}
+
+	.instructor-card {
+		padding: 24px;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+
+		@media (min-width: 768px) {
+			flex-direction: row;
+		}
+	}
+
+	.instructor-avatar {
+		flex-shrink: 0;
+		width: 96px;
+		height: 96px;
+		border-radius: $radius-full;
+		border: 4px solid $color-border;
+		object-fit: cover;
+	}
+
+	.instructor-info {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.instructor-header {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		flex-wrap: wrap;
+	}
+
+	.instructor-name {
+		font-size: 20px;
+		font-weight: bold;
+		color: $color-text-primary;
+		font-family: $font-display;
+	}
+
+	.verified-badge {
+		padding: 4px 12px;
+		background: $gradient-primary;
+		border-radius: $radius-full;
+
+		.verified-text {
+			font-size: 12px;
+			font-weight: 600;
+			color: $color-bg-elevated;
+		}
+	}
+
+	.instructor-title {
+		margin-top: 4px;
+		font-size: 14px;
+		font-weight: 500;
+		color: $color-accent;
+	}
+
+	.instructor-desc {
+		margin-top: 12px;
+		font-size: 14px;
+		line-height: 1.6;
+		color: $color-text-secondary;
+		max-width: 512px;
+	}
+
+	.instructor-stats {
+		margin-top: 20px;
+		display: flex;
+		align-items: center;
+		gap: 24px;
+		flex-wrap: wrap;
+	}
+
+	.stat-block {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.stat-value {
+		font-size: 16px;
+		font-weight: bold;
+		color: $color-text-primary;
+	}
+
+	.stat-unit {
+		font-size: 14px;
+		color: $color-text-muted;
+	}
+
+	.divider-vertical {
+		width: 2px;
+		height: 24px;
+		background: $color-border;
+	}
+
+	/* 课程大纲 */
+	.curriculum-section {
+		max-width: 750px;
+		margin: 32px auto 0 auto;
+		padding: 0 16px;
+	}
+
+	.section-title {
+		font-size: 24px;
+		font-weight: bold;
+		color: $color-text-primary;
+		font-family: $font-display;
+		margin-bottom: 16px;
+	}
+
+	.chapter-list {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.chapter-card {
+		padding: 20px;
+		border-left: 6px solid $color-primary;
+	}
+
+	.chapter-header {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+	}
+
+	.chapter-number {
+		flex-shrink: 0;
+		width: 40px;
+		height: 40px;
+		background: $gradient-primary;
+		border-radius: $radius-md;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 14px;
+		font-weight: bold;
+		color: $color-bg-elevated;
+	}
+
+	.chapter-info {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.chapter-title {
+		font-size: 16px;
+		font-weight: 600;
+		color: $color-text-primary;
+	}
+
+	.chapter-lessons {
+		margin-top: 4px;
+		font-size: 14px;
+		color: $color-text-muted;
+	}
+
+	.chapter-content {
+		margin-top: 12px;
+		padding-left: 56px;
+	}
+
+	.chapter-desc {
+		font-size: 14px;
+		line-height: 1.6;
+		color: $color-text-secondary;
+	}
+
+	/* 学员评价 */
+	.testimonials-section {
+		max-width: 750px;
+		margin: 32px auto 0 auto;
+		padding: 0 16px;
+	}
+
+	.testimonial-grid {
+		display: grid;
+		grid-template-columns: repeat(1, 1fr);
+		gap: 16px;
+
+		@media (min-width: 768px) {
+			grid-template-columns: repeat(3, 1fr);
+		}
+	}
+
+	.testimonial-card {
+		padding: 20px;
+	}
+
+	.testimonial-header {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin-bottom: 12px;
+	}
+
+	.testimonial-avatar {
+		flex-shrink: 0;
+		width: 40px;
+		height: 40px;
+		background: $gradient-primary;
+		border-radius: $radius-full;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-size: 14px;
+		font-weight: bold;
+		color: $color-bg-elevated;
+	}
+
+	.testimonial-meta {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.testimonial-name {
+		font-size: 14px;
+		font-weight: 600;
+		color: $color-text-primary;
+	}
+
+	.star-rating {
+		margin-top: 4px;
+		display: flex;
+		align-items: center;
+		gap: 2px;
+	}
+
+	.testimonial-text {
+		font-size: 14px;
+		line-height: 1.6;
+		color: $color-text-secondary;
+	}
+
+	/* 底部CTA区 */
+	.bottom-cta-section {
+		margin-top: 32px;
+		background: $color-bg-elevated;
+		padding: 64px 24px;
+	}
+
+	.bottom-cta-inner {
+		max-width: 300px;
+		margin: 0 auto;
+		text-align: center;
+	}
+
+	.bottom-cta-title {
+		font-size: 24px;
+		font-weight: bold;
+		line-height: 1.2;
+		color: $color-text-primary;
+		font-family: $font-display;
+		margin-bottom: 16px;
+	}
+
+	.bottom-cta-desc {
+		font-size: 16px;
+		color: $color-text-secondary;
+		margin-bottom: 32px;
+	}
+
+	.bottom-cta-button {
+		padding: 16px 32px;
+		background: $gradient-primary;
+		border-radius: $radius-lg;
+		box-shadow: $glow-primary;
+
+		.bottom-cta-text {
+			font-size: 16px;
+			font-weight: bold;
+			color: $color-bg-elevated;
+		}
+	}
+
+	.trust-badges {
+		margin-top: 32px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 24px;
+		flex-wrap: wrap;
+	}
+
+	.trust-item {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.trust-text {
+		font-size: 14px;
+		color: $color-text-muted;
+	}
+
+	/* 底部栏 */
+	.footer {
+		background: $color-bg-surface;
+		border-top: 1px solid $color-border;
+		padding: 40px 24px;
+	}
+
+	.footer-inner {
+		max-width: 750px;
+		margin: 0 auto;
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+	}
+
+	.footer-brand {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+	}
+
+	.footer-logo {
+		font-size: 18px;
+		font-weight: bold;
+		background: $gradient-primary;
+		-webkit-background-clip: text;
+		-webkit-text-fill-color: transparent;
+		background-clip: text;
+	}
+
+	.footer-tagline {
+		font-size: 14px;
+		color: $color-text-muted;
+	}
+
+	.footer-links {
+		display: flex;
+		align-items: center;
+		gap: 24px;
+		flex-wrap: wrap;
+	}
+
+	.footer-link {
+		font-size: 14px;
+		color: $color-text-muted;
+	}
+
+	.footer-social {
+		display: flex;
+		align-items: center;
+		gap: 16px;
+	}
+
+	.footer-bottom {
+		margin-top: 32px;
+		padding-top: 24px;
+		border-top: 1px solid $color-border;
+	}
+
+	.copyright {
+		font-size: 12px;
+		color: $color-text-muted;
+	}
+</style>

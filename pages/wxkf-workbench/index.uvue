@@ -1,0 +1,1302 @@
+﻿<template>
+	<page-shell>
+	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
+		<view class="gf-topbar">
+			<view class="gf-back" @click="goBack">‹</view>
+			<view class="gf-topbar-mid">
+				<text class="gf-title">客服工作台</text>
+				<text class="gf-subtitle">会话列表 · {{ sessionTotal }} 位客户</text>
+			</view>
+			<view class="topbar-holder">
+				<view class="more-btn" @click="toggleMore">···</view>
+			</view>
+		</view>
+
+		<!-- 值班状态条：与 PC 后台共用后端状态源；临时关闭上下班功能，恢复时把 dutyFeatureEnable 改回 true -->
+		<view v-if="dutyFeatureEnable" class="gf-duty-bar">
+			<view class="gf-duty-left">
+				<text class="gf-duty-label">值班</text>
+				<text class="gf-duty-badge" :class="'is-' + dutyStatus">{{ dutyStatusText() }}</text>
+				<text class="gf-duty-tip">{{ dutyStatus === 3 ? '客户来消息自动回下班提醒' : (dutyStatus === 2 ? '仅落库，暂停自动应答' : '自动应答正常') }}</text>
+			</view>
+			<view class="gf-duty-btns">
+				<text class="gf-duty-btn" :class="{ on: dutyStatus === 1 }" @click="changeDuty(1)">上线</text>
+				<text class="gf-duty-btn" :class="{ on: dutyStatus === 2 }" @click="changeDuty(2)">挂起</text>
+				<text class="gf-duty-btn is-off" :class="{ on: dutyStatus === 3 }" @click="changeDuty(3)">下班</text>
+			</view>
+		</view>
+
+		<!-- 标题栏下拉菜单 -->
+		<view v-if="moreVisible" class="more-mask" @click="moreVisible = false">
+			<view class="more-menu" @click.stop>
+				<view class="more-menu-hd">快速切换</view>
+				<scroll-view scroll-y class="more-menu-list" :style="{ maxHeight: '70vh' }">
+					<view class="more-item" @click="goServicePage">
+						<text class="more-item-ico ink">话</text>
+						<view class="more-item-main">
+							<text class="more-item-t">客户会话列表</text>
+							<text class="more-item-d">当前 · 会话与消息处理</text>
+						</view>
+						<text v-if="isCurrentService" class="gf-tag gf-tag-red">当前</text>
+					</view>
+					<view class="more-item" @click="goDashboard">
+						<view class="more-item-ico gold">数</view>
+						<view class="more-item-main">
+							<text class="more-item-t">客服数据看板</text>
+							<text class="more-item-d">统计 · 趋势 · 排行</text>
+						</view>
+						<text class="more-item-go">›</text>
+					</view>
+					<view class="more-item" @click="goAccount">
+						<view class="more-item-ico ink">号</view>
+						<view class="more-item-main">
+							<text class="more-item-t">客服账号管理</text>
+							<text class="more-item-d">账号 · 接待人员 · 联系我链接</text>
+						</view>
+						<text class="more-item-go">›</text>
+					</view>
+					<view class="more-item" @click="goMessage">
+						<view class="more-item-ico ink">消</view>
+						<view class="more-item-main">
+							<text class="more-item-t">访客消息</text>
+							<text class="more-item-d">检索 · 整体分析 · AI 分析</text>
+						</view>
+						<text class="more-item-go">›</text>
+					</view>
+					<view class="more-item" @click="goCozeFallback">
+						<view class="more-item-ico red">兜</view>
+						<view class="more-item-main">
+							<text class="more-item-t">扣子答不出</text>
+							<text class="more-item-d">触发人工 · 安抚文案</text>
+						</view>
+						<text class="more-item-go">›</text>
+					</view>
+					<view class="more-divider"></view>
+					<view class="more-item" @click="openFontScale">
+						<view class="more-item-ico gold">字</view>
+						<view class="more-item-main">
+							<text class="more-item-t">字体大小</text>
+							<text class="more-item-d">当前 · {{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
+						</view>
+						<text class="more-item-go">›</text>
+					</view>
+					<view class="more-item" @click="goSwitchIdentity">
+						<view class="more-item-ico red">换</view>
+						<view class="more-item-main">
+							<text class="more-item-t">切换身份</text>
+							<text class="more-item-d">返回中转页重新选择主播 / 客服</text>
+						</view>
+						<text class="more-item-go">›</text>
+					</view>
+					<view class="more-item danger" @click="doLogout">
+						<view class="more-item-ico red">退</view>
+						<view class="more-item-main">
+							<text class="more-item-t">退出登录</text>
+							<text class="more-item-d">清除本地登录态，返回身份选择页</text>
+						</view>
+						<text class="more-item-go">›</text>
+					</view>
+				</scroll-view>
+			</view>
+		</view>
+
+		<!-- 运营公告栏（默认收起，点击展开） -->
+		<!-- 列表操作弹层: 全局搜索 / 全部已读 / 刷新 -->
+		<view v-if="actionSheetVisible" class="more-mask" @click="actionSheetVisible = false">
+			<view class="more-menu" @click.stop>
+				<view class="more-menu-hd">列表操作</view>
+				<view class="more-item" @click="onListAction('search')">
+					<view class="more-item-ico red">搜</view>
+					<view class="more-item-main">
+						<text class="more-item-t">全局搜索</text>
+						<text class="more-item-d">跨全部客户搜索消息正文</text>
+					</view>
+					<text class="more-item-go">›</text>
+				</view>
+				<view class="more-item" @click="onListAction('readAll')">
+					<view class="more-item-ico gold">读</view>
+					<view class="more-item-main">
+						<text class="more-item-t">全部标记已读</text>
+						<text class="more-item-d">清空所有会话的红点</text>
+					</view>
+					<text class="more-item-go">›</text>
+				</view>
+				<view class="more-item" @click="onListAction('reload')">
+					<view class="more-item-ico ink">刷</view>
+					<view class="more-item-main">
+						<text class="more-item-t">刷新会话列表</text>
+						<text class="more-item-d">重新拉取最新客户与消息</text>
+					</view>
+					<text class="more-item-go">›</text>
+				</view>
+			</view>
+		</view>
+
+		<view class="kf-tip" :class="{ expanded: tipExpanded }">
+			<view class="kf-tip-head" @click="toggleTip">
+				<text class="kf-tip-icon">🌙</text>
+				<text class="kf-tip-title">运营公告</text>
+				<text v-if="!tipExpanded" class="kf-tip-summary">· 红线 6 条 · 高风险 6 条</text>
+				<text class="kf-tip-arrow">{{ tipExpanded ? '收起' : '展开' }}</text>
+			</view>
+			<view v-if="tipExpanded" class="kf-tip-body">
+				<view class="kf-tip-col">
+					<text class="kf-tip-sub red">● 绝对红线〈触碰即重罚〉</text>
+					<text v-for="(t, i) in redLines" :key="'r' + i" class="kf-tip-line">{{ i + 1 }}. {{ t }}</text>
+				</view>
+				<view class="kf-tip-col">
+					<text class="kf-tip-sub orange">● 高风险行为〈容易拦截限流〉</text>
+					<text v-for="(t, i) in riskLines" :key="'o' + i" class="kf-tip-line">{{ i + 1 }}. {{ t }}</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- 操作条 -->
+		<view class="action-bar">
+			<view class="search-wrap">
+				<text class="search-ico">🔍</text>
+				<input class="search-input" v-model="nicknameKeyword" placeholder="搜索昵称 / ID" placeholder-class="ph" confirm-type="search" @input="onSearchInput" @confirm="applySearch" />
+			</view>
+			<view class="action-icons">
+				<!-- 通知状态常驻; 搜索/全部已读/刷新收进「操作」弹层 -->
+				<view class="act-btn" :class="{ on: notifyOn }" @click="toggleDesktopNotify">铃</view>
+				<view class="act-btn" @click="toggleActionSheet">操作</view>
+			</view>
+		</view>
+
+		<view class="session-filter-row">
+			<view class="filter-tab" :class="{ on: !onlyMine }" @click="setOnlyMine(false)">全部会话</view>
+			<view class="filter-tab" :class="{ on: onlyMine }" @click="setOnlyMine(true)">我接待中</view>
+			<text class="filter-total">{{ sessionTotal }} 位</text>
+		</view>
+
+		<scroll-view scroll-y class="gf-scroll" refresher-enabled :refresher-triggered="refreshing" @refresherrefresh="onPullRefresh" @scrolltolower="loadMore">
+			<view class="gf-pad list-pad">
+				<view v-if="loading && !customers.length" class="gf-state">
+					<text class="gf-state-text">加载中…</text>
+				</view>
+				<view v-else-if="!customers.length" class="gf-state">
+					<text class="gf-state-ico">💬</text>
+					<text class="gf-state-text">{{ nicknameKeyword ? '未找到客户' : (onlyMine ? '暂无我接待的会话' : '暂无会话') }}</text>
+				</view>
+				<view v-else class="gf-card customer-card" v-for="c in customers" :key="c.external_userid"
+					@click="openChat(c)" @longpress="openCustomerMenu(c)">
+					<view class="c-head">
+						<view class="c-avatar" :style="{ background: avatarUrl(c) ? 'transparent' : avatarColor(c) }">
+							<image v-if="avatarUrl(c)" class="c-avatar-img" :src="avatarUrl(c)" mode="aspectFill"></image>
+							<text v-else>{{ avatarText(c) }}</text>
+						</view>
+						<view class="c-mid">
+							<view class="c-name-row">
+								<view class="c-name">
+									<text class="c-name-nick">{{ c.nickname || briefRemark(c.remark) || '访客' }}</text>
+									<text v-if="showRemark(c)" class="c-name-remark">（{{ briefRemark(c.remark) }}）</text>
+								</view>
+								<!-- 客户渠道标记: 未读角标左侧, 点图标直接改渠道; 图片由后端 base64 返回 -->
+								<view v-if="channels.length" class="chan-badge" @click.stop="openChannel(c)">
+									<image v-if="channelOf(c.channel_id)" class="chan-img" :src="channelOf(c.channel_id).icon" mode="aspectFill"></image>
+									<text v-else class="chan-empty">+</text>
+								</view>
+								<text v-if="c.unread > 0" class="c-unread">{{ c.unread > 99 ? '99+' : c.unread }}</text>
+							</view>
+							<text class="c-preview">{{ c.last_msg_content || '暂无消息' }}</text>
+						</view>
+						<text class="c-time">{{ shortTime(c.last_msg_time) }}</text>
+					</view>
+					<view class="c-foot">
+						<!-- 付费标记真源 gf_wxchannel_kf_user_map.is_paid，按 external_userid 由 session/list 注入 -->
+						<text v-if="c.is_paid === 1" class="gf-tag gf-tag-gold">已付费</text>
+						<text v-if="c.claim_status !== undefined" class="gf-tag" :class="claimTagClass(c)">{{ claimTagText(c) }}</text>
+						<text v-if="c.session_count > 1" class="gf-tag gf-tag-ink">{{ c.session_count }} 个会话</text>
+						<text v-if="c.auto_reply === false" class="gf-tag gf-tag-gray">自动回复已关</text>
+						<text v-if="c.order_check_status" class="gf-tag" :class="orderStatusClass(c.order_check_status)">{{ orderStatusLabel(c.order_check_status) }}</text>
+						<text class="c-admin">{{ c.last_msg_admin_name || c.last_admin_name || '' }}</text>
+					</view>
+				</view>
+				<view v-if="loadingMore" class="list-state">加载中…</view>
+				<view v-else-if="!hasMore" class="list-state">没有更多了</view>
+			</view>
+		</scroll-view>
+
+		<!-- 客户备注弹窗 -->
+		<view v-if="remarkVisible" class="gf-mask" @click="remarkVisible = false">
+			<view class="gf-sheet" @click.stop>
+				<view class="gf-sheet-hd"><text>客户备注 · 完整</text><text class="gf-sheet-x" @click="remarkVisible = false">✕</text></view>
+				<view class="gf-sheet-bd">
+					<text class="remark-full-label">当前完整备注</text>
+					<text class="remark-full-text">{{ remarkCustomer && remarkCustomer.remark ? remarkCustomer.remark : '（暂无备注）' }}</text>
+					<textarea class="gf-textarea" v-model="remarkText" placeholder="填写备注，留空清除" placeholder-class="ph" />
+				</view>
+				<view class="gf-sheet-ft">
+					<view class="gf-btn gf-btn-ghost" @click="remarkVisible = false">取消</view>
+					<view class="gf-btn gf-btn-primary" @click="saveRemark">保存</view>
+				</view>
+			</view>
+		</view>
+
+		<!-- 自定义长按菜单（替代后台右键） -->
+		<view v-if="menuVisible" class="ctx-mask" @click="menuVisible = false">
+			<view class="ctx-menu" :style="{ left: menuX + 'px', top: menuY + 'px' }" @click.stop>
+				<view class="ctx-item" @click="openChat(menuCustomer)">进入会话</view>
+				<view class="ctx-item" @click="onClickAddRemark">添加 / 编辑备注</view>
+				<view class="ctx-item" @click="toggleAutoReply(menuCustomer)">{{ menuCustomer && menuCustomer.auto_reply === false ? '开启自动回复' : '关闭自动回复' }}</view>
+				<view class="ctx-item" @click="openOrderStatus(menuCustomer)">标记订单状态</view>
+				<view class="ctx-item" @click="togglePaid(menuCustomer)">{{ menuCustomer && menuCustomer.is_paid === 1 ? '关闭付费权益' : '开通付费权益' }}</view>
+				<view v-if="channels.length" class="ctx-item" @click="openChannel(menuCustomer)">标记来源渠道</view>
+			</view>
+		</view>
+
+		<!-- 客户渠道选择弹层(图标+名称, 4渠道+清除) -->
+		<view v-if="channelVisible" class="gf-mask" @click="channelVisible = false">
+			<view class="gf-sheet" @click.stop>
+				<view class="gf-sheet-hd"><text>标记来源渠道</text><text class="gf-sheet-x" @click="channelVisible = false">✕</text></view>
+				<scroll-view scroll-y class="gf-sheet-bd">
+					<view class="chan-opt" @click="chooseChannel({ id: 0, name: '清除标记' })">
+						<text class="chan-opt-empty">清除标记</text>
+					</view>
+					<view v-for="ch in channels" :key="ch.id" class="chan-opt"
+						:class="{ on: channelCustomer && Number(channelCustomer.channel_id || 0) === Number(ch.id) }"
+						@click="chooseChannel(ch)">
+						<image class="chan-opt-img" :src="ch.icon" mode="aspectFill"></image>
+						<text class="chan-opt-name">{{ ch.name }}</text>
+					</view>
+				</scroll-view>
+			</view>
+		</view>
+
+		<!-- 订单状态选择弹层 -->
+		<view v-if="orderStatusVisible" class="gf-mask" @click="orderStatusVisible = false">
+			<view class="gf-sheet" @click.stop>
+				<view class="gf-sheet-hd"><text>标记订单状态</text><text class="gf-sheet-x" @click="orderStatusVisible = false">✕</text></view>
+				<scroll-view scroll-y class="gf-sheet-bd">
+					<view v-for="opt in orderOptions" :key="opt.value" class="os-item"
+						:class="{ on: orderStatusCustomer && (orderStatusCustomer.order_check_status || '') === opt.value }"
+						@click="chooseOrderStatus(opt)">
+						<text class="gf-tag" :class="'gf-tag-' + (opt.tone === 'orange' ? 'gold' : opt.tone === 'blue' ? 'ink' : opt.tone === 'green' ? 'ink' : opt.tone)">{{ opt.label }}</text>
+					</view>
+				</scroll-view>
+			</view>
+		</view>
+
+		<!-- 全局对话搜索：跨全部客户，点结果进会话并高亮 -->
+		<view v-if="globalVisible" class="gf-mask" @click="closeGlobalSearch">
+			<view class="gf-sheet sheet-wide" @click.stop>
+				<view class="gf-sheet-hd"><text>全局对话搜索</text><text class="gf-sheet-x" @click="closeGlobalSearch">✕</text></view>
+				<view class="gf-sheet-bd">
+					<view class="global-search-row">
+						<input class="gf-input" v-model="globalKeyword" placeholder="跨全部客户搜索消息正文" placeholder-class="ph" @confirm="runGlobalSearch" />
+						<view class="gf-btn gf-btn-primary global-search-btn" @click="runGlobalSearch">搜索</view>
+					</view>
+					<view v-if="!globalSearched" class="gf-state small">
+						<text class="gf-state-text">输入关键词，搜索全部客户的对话内容。点击结果跳转至对应会话并高亮。</text>
+					</view>
+					<view v-else-if="globalSearching" class="gf-state small"><text class="gf-state-text">搜索中…</text></view>
+					<view v-else-if="!globalResults.length" class="gf-state small">
+						<text class="gf-state-text">未找到包含「{{ globalKeyword }}」的消息</text>
+					</view>
+					<view v-else class="global-list">
+						<view v-for="hit in globalResults" :key="hit.id" class="global-item" @click="jumpToMessage(hit)">
+							<view class="global-top">
+								<text class="global-name">{{ hit.nickname || shortId(hit.external_userid) }}</text>
+								<text v-if="hit.open_kfid_label" class="gf-tag gf-tag-gray">{{ hit.open_kfid_label }}</text>
+								<text class="global-time">{{ shortTime(hit.created_at) }}</text>
+							</view>
+							<text class="global-preview">{{ hit.preview || hit.content || '' }}</text>
+							<text class="global-go">跳转 ›</text>
+						</view>
+					</view>
+				</view>
+			</view>
+		</view>
+
+		<!-- 字体大小设置弹窗 -->
+		<view v-if="fontScaleVisible" class="gf-mask" @click="fontScaleVisible = false">
+			<view class="gf-sheet" @click.stop>
+				<view class="gf-sheet-hd"><text>字体大小</text><text class="gf-sheet-x" @click="fontScaleVisible = false">✕</text></view>
+				<view class="gf-sheet-bd font-scale-bd">
+					<!-- 预览区 -->
+					<view class="fs-preview">
+						<text class="fs-preview-name" :style="{ fontSize: scaleRpx(27) }">高手（鼎耀老师客服）</text>
+						<text class="fs-preview-msg" :style="{ fontSize: scaleRpx(22) }">同学你好，请看一下这段文字效果。</text>
+						<text class="fs-preview-time" :style="{ fontSize: scaleRpx(19) }">当前档位 · {{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
+					</view>
+					<!-- 横向 5 档 -->
+					<view class="fs-slider">
+						<view
+							v-for="(lv, i) in fontScaleLevels()"
+							:key="i"
+							class="fs-dot"
+							:class="{ on: fontScaleLevelIndex() === i }"
+							@click="chooseFontScaleLevel(i)"
+						>
+							<view class="fs-circle">
+								<text :class="'fs-circle-text-' + i" :style="{ fontSize: scaleRpx(14 + i * 2) }">A</text>
+							</view>
+							<text class="fs-dot-label">{{ lv.label }}</text>
+						</view>
+					</view>
+					<!-- 恢复默认 -->
+					<view class="fs-reset" @click="chooseFontScaleLevel(0)">恢复默认（标准 1.0x）</view>
+				</view>
+				<view class="gf-sheet-ft">
+					<view class="gf-btn gf-btn-ghost" @click="fontScaleVisible = false">完成</view>
+				</view>
+			</view>
+		</view>
+	</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import {
+		getSessionList, readAllSessions, setAutoReply, setOrderStatus, setCustomerRemark, searchGlobal,
+		getKfDutyStatus, setKfDutyStatus,
+		getKfChannelList, setCustomerChannel, grantPaidStatus, revokePaidStatus
+	} from '@/api/wxkf'
+	import {
+		backToEntry,
+		enterWorkspace,
+		clearLoginSession,
+		SERVICE_PAGE,
+		SERVICE_DASHBOARD_PAGE,
+		SERVICE_ACCOUNT_PAGE,
+		SERVICE_MESSAGE_PAGE,
+		SERVICE_COZE_FALLBACK_PAGE
+	} from '@/utils/auth'
+	import { kfOrderStatusLabel, kfOrderStatusGfClass, KF_ORDER_STATUS_OPTIONS } from '@/utils/wxkf-order'
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+import { useA11y } from '@/composables/useA11y'
+const { a11yLevel, sysFontBoost, effectiveLevel, fontScale, a11yLabel, a11yLevels, fontScaleLevels, fontScaleLevelLabel, fontScaleLevelIndex, setFontScaleLevel, scaleRpx } = useA11y()
+
+import { useShare } from '@/composables/useShare'
+const { copyCurrentPageUrl } = useShare({ registerHooks: true })
+
+const customers = ref([])
+
+const sessionPage = ref(1)
+
+const sessionPageSize = ref(20)
+
+const sessionTotal = ref(0)
+
+const hasMore = ref(false)
+
+const loadingMore = ref(false)
+
+const onlyMine = ref(false)
+
+const appliedKeyword = ref('')
+
+const loadSeq = ref(0)
+
+const searchTimer = ref(null)
+
+const loading = ref(false)
+
+const refreshing = ref(false)
+
+const nicknameKeyword = ref('')
+
+const moreVisible = ref(false)
+
+const actionSheetVisible = ref(false)
+
+const dutyFeatureEnable = ref(false)
+
+const dutyStatus = ref(1)
+
+const dutySaving = ref(false)
+
+const isCurrentService = ref(true)
+
+const tipExpanded = ref(false)
+
+const notifyOn = ref(false)
+
+const timer = ref(null)
+
+const remarkVisible = ref(false)
+
+const remarkText = ref('')
+
+const remarkCustomer = ref(null)
+
+const menuVisible = ref(false)
+
+const menuX = ref(0)
+
+const menuY = ref(0)
+
+const menuCustomer = ref(null)
+
+const orderOptions = ref(KF_ORDER_STATUS_OPTIONS)
+
+const orderStatusVisible = ref(false)
+
+const orderStatusCustomer = ref(null)
+
+const globalVisible = ref(false)
+
+const globalKeyword = ref('')
+
+const globalResults = ref([])
+
+const globalSearching = ref(false)
+
+const globalSearched = ref(false)
+
+const fontScaleVisible = ref(false)
+
+const autoReplyPending = ref({})
+
+const orderStatusPending = ref({})
+
+const channels = ref([])
+
+const channelVisible = ref(false)
+
+const channelCustomer = ref(null)
+
+const channelPending = ref({})
+
+const paidPending = ref({})
+
+const redLines = ref([
+					'引导站外：私发微信/企微、群二维码、外网链接、收款码，引导脱离平台交易、私下转账',
+					'敏感内容：涉黄赌毒、暴力、政治敏感、造谣、诋毁平台/竞品',
+					'侵权违规：发送盗版资料、扫描件、无授权素材',
+					'资质越界：擅自提供医疗、法律、金融等无资质咨询',
+					'隐私泄露：外传客户手机号、地址、订单信息',
+					'冒充官方：谎称微信、小店平台工作人员'
+				])
+
+const riskLines = ref([
+					'利诱好评：索要好评截图、用福利换好评',
+					'虚假宣传：夸大课程效果、承诺超出商品范围的服务',
+					'乱发小程序：非订单交付场景、非同主体小程序卡片主动推送',
+					'骚扰群发：批量发送广告、无关营销消息',
+					'冲突激化：和客户争吵、言语过激，不按标准话术应对负面情绪',
+					'违规素材：随意发送无关图片、视频'
+				])
+
+function dutyStatusText() {
+				return ({ 1: '上线', 2: '挂起', 3: '下班' })[dutyStatus.value] || '上线'
+			}
+
+async function loadDutyStatus() {
+				if (!dutyFeatureEnable.value) return
+				try {
+					const res = await getKfDutyStatus()
+					if (res && res.status) dutyStatus.value = Number(res.status)
+				} catch (e) {
+
+				}
+			}
+
+async function changeDuty(status) {
+				if (!dutyFeatureEnable.value || dutySaving.value || status === dutyStatus.value) return
+				if (status === 3) {
+					const ok = await new Promise((resolve) => {
+						uni.showModal({
+							title: '确认切换为下班？',
+							content: '下班后客户消息仍会存入工作台，但不再自动应答；系统会回复一条下班提醒（服务时间 8:30~22:00）。',
+							confirmText: '确认下班',
+							cancelText: '取消',
+							success: (r) => resolve(!!r.confirm)
+						})
+					})
+					if (!ok) return
+				}
+				dutySaving.value = true
+				try {
+					await setKfDutyStatus({ status })
+					dutyStatus.value = status
+					uni.showToast({ title: '已切换为「' + dutyStatusText() + '」', icon: 'none' })
+				} catch (e) {
+					uni.showToast({ title: '切换值班状态失败', icon: 'none' })
+				} finally {
+					dutySaving.value = false
+				}
+			}
+
+async function load(silent = false) {
+				const seq = ++loadSeq.value
+				if (!silent) loading.value = true
+				try {
+					const res = await getSessionList({
+						page: sessionPage.value,
+						page_size: sessionPageSize.value,
+						keyword: appliedKeyword.value,
+						only_mine: onlyMine.value ? 1 : 0
+					})
+					if (seq !== loadSeq.value) return
+					const items = (res && res.items) || []
+					sessionTotal.value = Number((res && res.total) || 0)
+
+					if (!items.length && sessionPage.value > 1) {
+						sessionPage.value--
+						return load(silent)
+					}
+					const oldMap = {}
+					customers.value.forEach((c) => { oldMap[c.external_userid] = c })
+					customers.value = items.map((it) => {
+						const old = oldMap[it.external_userid]
+						const local = {}
+						if (old && autoReplyPending.value[it.external_userid]) local.auto_reply = old.auto_reply
+						if (old && orderStatusPending.value[it.external_userid]) local.order_check_status = old.order_check_status
+						if (old && channelPending.value[it.external_userid]) local.channel_id = old.channel_id
+						if (old && paidPending.value[it.external_userid]) local.is_paid = old.is_paid
+						return Object.assign({}, it, local)
+					})
+					hasMore.value = sessionPage.value * sessionPageSize.value < sessionTotal.value
+				} catch (e) {
+				} finally {
+					if (seq === loadSeq.value) {
+						loading.value = false
+						refreshing.value = false
+					}
+				}
+			}
+
+async function loadMore() {
+				if (loading.value || loadingMore.value || !hasMore.value) return
+				const seq = loadSeq.value
+				loadingMore.value = true
+				try {
+					const res = await getSessionList({
+						page: sessionPage.value + 1,
+						page_size: sessionPageSize.value,
+						keyword: appliedKeyword.value,
+						only_mine: onlyMine.value ? 1 : 0
+					})
+					if (seq !== loadSeq.value) return
+					const items = (res && res.items) || []
+					const ids = new Set(customers.value.map((c) => c.external_userid))
+					customers.value = customers.value.concat(items.filter((c) => !ids.has(c.external_userid)))
+					sessionPage.value++
+					sessionTotal.value = Number((res && res.total) || sessionTotal.value)
+					hasMore.value = sessionPage.value * sessionPageSize.value < sessionTotal.value
+				} catch (e) {
+				} finally {
+					loadingMore.value = false
+				}
+			}
+
+function onSearchInput() {
+				if (searchTimer.value) clearTimeout(searchTimer.value)
+				searchTimer.value = setTimeout(() => applySearch(), 350)
+			}
+
+function applySearch() {
+				if (searchTimer.value) clearTimeout(searchTimer.value)
+				appliedKeyword.value = (nicknameKeyword.value || '').trim()
+				sessionPage.value = 1
+				customers.value = []
+				load()
+			}
+
+function setOnlyMine(value) {
+				if (onlyMine.value === value) return
+				onlyMine.value = value
+				sessionPage.value = 1
+				customers.value = []
+				load()
+			}
+
+function reload() { sessionPage.value = 1; load() }
+
+function onPullRefresh() { refreshing.value = true; reload() }
+
+function toggleTip() { tipExpanded.value = !tipExpanded.value }
+
+function shortTime(t) {
+				if (!t) return ''
+				return String(t).slice(5, 16)
+			}
+
+function claimTagClass(c) {
+				if (!c || c.claim_status == 0 || c.claim_is_public) return 'gf-tag-gold'
+				return c.claim_is_owner ? 'gf-tag-ink' : 'gf-tag-gray'
+			}
+
+function claimTagText(c) {
+				if (!c || c.claim_status == 0 || c.claim_is_public) return '未认领'
+				if (c.claim_is_owner) return '我服务中'
+				return (c.claim_owner_admin_name || '其他管理员') + ' 服务中'
+			}
+
+function avatarText(c) {
+				const n = c.remark || c.nickname || c.external_userid || '客'
+				return String(n).slice(-2)
+			}
+
+function avatarUrl(c) {
+				const s = c && c.avatar ? String(c.avatar).trim() : ''
+				if (!s) return ''
+				return s.indexOf('http://') === 0 ? 'https://' + s.slice(7) : s
+			}
+
+function briefRemark(remark) {
+				const s = (remark || '').trim()
+				if (!s) return ''
+				return s.length > 5 ? s.slice(0, 5) + '…' : s
+			}
+
+function showRemark(c) {
+				return !!(c && c.remark && c.nickname && c.remark !== c.nickname)
+			}
+
+function avatarColor(c) {
+				const id = c.external_userid || ''
+				let h = 0
+				for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360
+				return `hsl(${h}, 32%, 42%)`
+			}
+
+function orderStatusLabel(code) { return kfOrderStatusLabel(code) }
+
+function orderStatusClass(code) {
+				return kfOrderStatusGfClass(code)
+			}
+
+function openChat(c) {
+				menuVisible.value = false
+				uni.navigateTo({
+					url: '/pages/wxkf-chat/index?external_userid=' + encodeURIComponent(c.external_userid) +
+						'&nickname=' + encodeURIComponent(c.remark || c.nickname || '访客')
+				})
+			}
+
+function openCustomerMenu(c) {
+				menuCustomer.value = c
+
+				menuX.value = (uni.getSystemInfoSync().windowWidth - 200) / 2
+				menuY.value = uni.getSystemInfoSync().windowHeight / 2
+				menuVisible.value = true
+			}
+
+function onClickAddRemark() {
+				menuVisible.value = false
+				remarkCustomer.value = menuCustomer.value
+				remarkText.value = menuCustomer.value.remark || ''
+				remarkVisible.value = true
+			}
+
+async function saveRemark() {
+				const c = remarkCustomer.value
+				if (!c) return
+				try {
+					await setCustomerRemark({ external_userid: c.external_userid, remark: remarkText.value })
+					c.remark = remarkText.value
+					remarkVisible.value = false
+					uni.showToast({ title: '已保存', icon: 'success' })
+				} catch (e) {}
+			}
+
+async function toggleAutoReply(c) {
+				menuVisible.value = false
+				if (!c || autoReplyPending.value[c.external_userid]) return
+				const prev = c.auto_reply !== false
+				const next = !prev
+				c.auto_reply = next
+				autoReplyPending.value[c.external_userid] = true
+				try {
+					await setAutoReply({ external_userid: c.external_userid, enabled: next })
+					uni.showToast({ title: next ? '已开启自动回复' : '已关闭自动回复', icon: 'none' })
+				} catch (e) {
+					c.auto_reply = prev
+				} finally {
+					setTimeout(() => { delete autoReplyPending.value[c.external_userid] }, 2000)
+				}
+			}
+
+function openOrderStatus(c) {
+				menuVisible.value = false
+				orderStatusCustomer.value = c
+				orderStatusVisible.value = true
+			}
+
+async function chooseOrderStatus(opt) {
+				const c = orderStatusCustomer.value
+				orderStatusVisible.value = false
+				if (!c || orderStatusPending.value[c.external_userid]) return
+				const prev = c.order_check_status || ''
+				const next = opt.value
+				c.order_check_status = next
+				orderStatusPending.value[c.external_userid] = true
+				try {
+				const res = await setOrderStatus({ external_userid: c.external_userid, status: next })
+
+				if (res && typeof res.is_paid !== 'undefined') c.is_paid = Number(res.is_paid) === 1 ? 1 : 0
+				const paidTip = res && res.paid_auto_synced
+					? (Number(res.is_paid) === 1 ? '，已自动开通付费' : '，已自动停用付费') : ''
+				uni.showToast({ title: (next ? '已标记：' + opt.label : '已清除标记') + paidTip, icon: 'none' })
+				} catch (e) {
+					c.order_check_status = prev
+				} finally {
+					setTimeout(() => { delete orderStatusPending.value[c.external_userid] }, 2000)
+				}
+			}
+
+function channelOf(id) {
+				const n = Number(id || 0)
+				return channels.value.find((ch) => Number(ch.id) === n) || null
+			}
+
+async function loadChannels() {
+				try {
+					const res = await getKfChannelList()
+					channels.value = (res && res.items) || []
+				} catch (e) {
+					channels.value = []
+				}
+			}
+
+function openChannel(c) {
+				menuVisible.value = false
+				channelCustomer.value = c
+				channelVisible.value = true
+			}
+
+async function chooseChannel(ch) {
+				const c = channelCustomer.value
+				channelVisible.value = false
+				if (!c || channelPending.value[c.external_userid]) return
+				const ext = c.external_userid
+				const prev = Number(c.channel_id || 0)
+				const next = Number(ch.id || 0)
+				if (prev === next) return
+				c.channel_id = next
+				channelPending.value[ext] = true
+				try {
+					await setCustomerChannel({ external_userid: ext, channel_id: next })
+					uni.showToast({ title: next === 0 ? '已清除渠道标记' : '已设为：' + (ch.name || next), icon: 'none' })
+				} catch (e) {
+					c.channel_id = prev
+				} finally {
+					setTimeout(() => { delete channelPending.value[ext] }, 2000)
+				}
+			}
+
+async function togglePaid(c) {
+				menuVisible.value = false
+				if (!c) return
+				const ext = c.external_userid
+				if (!ext || paidPending.value[ext]) return
+				const prev = c.is_paid === 1
+				const next = !prev
+				c.is_paid = next ? 1 : 0
+				paidPending.value[ext] = true
+				const remark = `客服工作台uni-${ext}`
+				try {
+					if (next) {
+						await grantPaidStatus({
+							external_userid: ext,
+							user_id: Number(c.member_id || 0),
+							is_paid: 1,
+							source: 'manual',
+							remark
+						})
+					} else {
+						await revokePaidStatus({
+							external_userid: ext,
+							user_id: Number(c.member_id || 0),
+							remark
+						})
+					}
+					uni.showToast({ title: next ? '已开通付费权益' : '已关闭付费权益', icon: 'none' })
+				} catch (e) {
+					c.is_paid = prev ? 1 : 0
+				} finally {
+					setTimeout(() => { delete paidPending.value[ext] }, 2000)
+				}
+			}
+
+async function readAll() {
+				try {
+					await readAllSessions()
+					uni.showToast({ title: '已全部已读', icon: 'success' })
+					load(true)
+				} catch (e) {}
+			}
+
+function toggleDesktopNotify() {
+				notifyOn.value = !notifyOn.value
+				uni.showToast({
+					title: notifyOn.value ? '已开启提醒（依赖 App 推送）' : '已关闭提醒',
+					icon: 'none'
+				})
+			}
+
+function toggleMore() {
+				actionSheetVisible.value = false
+				moreVisible.value = !moreVisible.value
+			}
+
+function toggleActionSheet() {
+				moreVisible.value = false
+				actionSheetVisible.value = !actionSheetVisible.value
+			}
+
+function onListAction(key) {
+				actionSheetVisible.value = false
+				if (key === 'search') openGlobalSearch()
+				else if (key === 'readAll') readAll()
+				else if (key === 'reload') reload()
+			}
+
+function goServicePage() {
+				moreVisible.value = false
+				if (isCurrentService.value) return
+				enterWorkspace(SERVICE_PAGE)
+			}
+
+function goDashboard() {
+				moreVisible.value = false
+				enterWorkspace(SERVICE_DASHBOARD_PAGE)
+			}
+
+function goAccount() {
+				moreVisible.value = false
+				enterWorkspace(SERVICE_ACCOUNT_PAGE)
+			}
+
+function goMessage() {
+				moreVisible.value = false
+				enterWorkspace(SERVICE_MESSAGE_PAGE)
+			}
+
+function goCozeFallback() {
+				moreVisible.value = false
+				enterWorkspace(SERVICE_COZE_FALLBACK_PAGE)
+			}
+
+function openGlobalSearch() {
+				globalVisible.value = true
+				globalSearched.value = false
+				globalResults.value = []
+			}
+
+function closeGlobalSearch() { globalVisible.value = false }
+
+function shortId(id) {
+				const s = String(id || '')
+				return s.length > 18 ? s.slice(0, 10) + '…' + s.slice(-6) : s
+			}
+
+async function runGlobalSearch() {
+				const kw = (globalKeyword.value || '').trim()
+				if (!kw) { uni.showToast({ title: '请输入关键词', icon: 'none' }); return }
+				if (globalSearching.value) return
+				globalSearching.value = true
+				try {
+					const res = await searchGlobal({ keyword: kw })
+					globalResults.value = (res && res.items) || []
+				} catch (e) {
+					globalResults.value = []
+				} finally {
+					globalSearching.value = false
+					globalSearched.value = true
+				}
+			}
+
+function jumpToMessage(hit) {
+				globalVisible.value = false
+
+				uni.navigateTo({
+					url: '/pages/wxkf-chat/index?external_userid=' + encodeURIComponent(hit.external_userid || '') +
+						'&nickname=' + encodeURIComponent(hit.nickname || '访客') +
+						'&highlight_id=' + encodeURIComponent(hit.id || '')
+				})
+			}
+
+function goSwitchIdentity() {
+				moreVisible.value = false
+				backToEntry()
+			}
+
+function doLogout() {
+				moreVisible.value = false
+				uni.showModal({
+					title: '退出登录',
+					content: '确认要退出登录吗？',
+					success: (r) => {
+						if (!r.confirm) return
+						try { clearLoginSession() } catch (e) {}
+						uni.reLaunch({ url: '/pages/not-logged/index' })
+					}
+				})
+			}
+
+function openFontScale() {
+				moreVisible.value = false
+				fontScaleVisible.value = true
+			}
+
+function chooseFontScaleLevel(idx) {
+				setFontScaleLevel(idx)
+			}
+
+function goBack() { backToEntry() }
+
+onLoad(() => {
+			loadChannels()
+			loadDutyStatus()
+		})
+
+onShow(() => {
+			loadDutyStatus()
+			load(true)
+			if (timer.value) clearInterval(timer.value)
+			timer.value = setInterval(() => load(true), 10000)
+		})
+
+onHide(() => {
+			if (timer.value) clearInterval(timer.value)
+			timer.value = null
+		})
+
+onUnload(() => {
+			if (timer.value) clearInterval(timer.value)
+			if (searchTimer.value) clearTimeout(searchTimer.value)
+		})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../styles/guofeng-vars.scss';
+
+	.page { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+	.topbar-holder { width: 32px; display: flex; align-items: center; justify-content: flex-end; }
+	.more-btn {
+		width: 28px; height: 28px; line-height: 24px; text-align: center;
+		font-size: calc(var(--fs-title) - 5px); font-weight: 700; letter-spacing: 1px;
+		color: $gf-cinnabar; border: 0.5px solid $gf-line; border-radius: 5px;
+		background: $gf-card;
+		&:active { background: rgba(178, 58, 46, 0.06); }
+	}
+
+	/* 值班状态条 */
+	.gf-duty-bar {
+		flex-shrink: 0;
+		display: flex; align-items: center; justify-content: space-between;
+		gap: 6px; flex-wrap: wrap;
+		margin: 4px 10px 2px; padding: 6px 8px;
+		background: $gf-card; border: 0.5px solid $gf-line-soft; border-radius: 6px;
+	}
+	.gf-duty-left { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; min-width: 0; }
+	.gf-duty-label { font-size: var(--fs-caption); color: $gf-ink-3; }
+	.gf-duty-badge {
+		padding: 2px 7px; border-radius: 499.5px; font-size: var(--fs-caption);
+		color: $gf-indigo; background: rgba(58, 74, 82, 0.10);
+		&.is-2 { color: $gf-cinnabar; background: $gf-cinnabar-soft; }
+		&.is-3 { color: #fff; background: $gf-cinnabar; }
+	}
+	.gf-duty-tip { font-size: var(--fs-caption); color: $gf-ink-3; }
+	.gf-duty-btns { display: flex; gap: 4px; }
+	.gf-duty-btn {
+		padding: 4px 9px; font-size: var(--fs-caption); line-height: 1.2;
+		color: $gf-ink-2; border: 0.5px solid $gf-line; border-radius: 4px;
+		&.on { color: #fff; background: $gf-indigo; border-color: $gf-indigo; }
+		&.is-off.on { background: $gf-cinnabar; border-color: $gf-cinnabar; }
+		&:active { opacity: 0.75; }
+	}
+
+	/* 标题栏下拉 */
+	.more-mask {
+		position: fixed; left: 0; right: 0; top: 0; bottom: 0; z-index: 90;
+	}
+	.more-menu {
+		position: fixed; right: 10px;
+		top: calc(var(--gf-capsule-safe, 48px) + 48px);
+		width: 240px;
+		background: $gf-card; border: 0.5px solid $gf-line; border-radius: 7px;
+		box-shadow: 0 6px 18px rgba(26, 24, 21, 0.16);
+		padding: 4px 0; overflow: hidden;
+	}
+	.more-menu-hd {
+		padding: 8px 12px 6px;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		font-size: var(--fs-subtitle); font-weight: 700; color: $gf-ink; letter-spacing: 1px;
+	}
+	.more-item {
+		display: flex; align-items: center; gap: 8px;
+		padding: 10px 12px;
+		&:active { background: rgba(201, 162, 75, 0.08); }
+	}
+	.more-item-ico {
+		flex-shrink: 0; width: 26px; height: 26px; line-height: 26px; text-align: center;
+		border-radius: 4px; font-size: var(--fs-subtitle); font-weight: 700;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		&.ink { color: $gf-indigo; border: 1px solid $gf-indigo; background: rgba(58, 74, 82, 0.06); }
+		&.gold { color: #8a6a1f; border: 1px solid $gf-gold; background: rgba(201, 162, 75, 0.1); }
+		&.red { color: $gf-cinnabar; border: 1px solid $gf-cinnabar; background: rgba(178, 58, 46, 0.06); }
+	}
+	.more-item-main { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+	.more-item-t { font-size: var(--fs-body); font-weight: 600; color: $gf-ink; }
+	.more-item-d { font-size: var(--fs-caption); color: $gf-ink-3; }
+	.more-item-go { font-size: calc(var(--fs-title) - 1px); color: $gf-ink-3; }
+	.more-divider { height: 0.5px; background: $gf-line-soft; margin: 4px 12px; }
+
+	/* 运营公告 */
+	.kf-tip {
+		flex-shrink: 0;
+		margin: 8px 14px 0;
+		background: $gf-card;
+		border: 0.5px solid $gf-line;
+		border-radius: 6px;
+		overflow: hidden;
+	}
+	.kf-tip-head { display: flex; align-items: center; gap: 5px; padding: 9px 10px; }
+	.kf-tip-icon { font-size: calc(var(--fs-subtitle) + 1px); }
+	.kf-tip-title { font-size: calc(var(--fs-subtitle) + 1px); font-weight: 700; color: $gf-ink; }
+	.kf-tip-summary { flex: 1; font-size: var(--fs-caption); color: $gf-ink-3; }
+	.kf-tip-arrow { font-size: var(--fs-caption); color: $gf-cinnabar; }
+	.kf-tip-body { padding: 0 10px 10px; }
+	.kf-tip-col { margin-top: 8px; }
+	.kf-tip-sub { display: block; font-size: calc(var(--fs-caption) + 1px); font-weight: 700; margin-bottom: 4px; }
+	.kf-tip-sub.red { color: $gf-cinnabar; }
+	.kf-tip-sub.orange { color: #c97a1e; }
+	.kf-tip-line { display: block; font-size: var(--fs-caption); line-height: 1.7; color: $gf-ink-2; }
+
+	/* 操作条 */
+	.action-bar { flex-shrink: 0; display: flex; gap: 7px; align-items: center; padding: 8px 14px; }
+	.search-wrap {
+		flex: 1; display: flex; align-items: center; gap: 5px; height: 36px;
+		background: $gf-card; border: 0.5px solid $gf-line-soft; border-radius: 5px; padding: 0 9px;
+	}
+	.search-ico { font-size: var(--fs-subtitle); }
+	.search-input { flex: 1; font-size: calc(var(--fs-body) - 1px); color: $gf-ink; }
+	.ph { color: $gf-ink-3; }
+	.action-icons { display: flex; gap: 4px; }
+	.act-btn {
+		width: 32px; height: 32px; line-height: 32px; text-align: center;
+		font-size: var(--fs-subtitle); color: $gf-ink-2; border: 0.5px solid $gf-line;
+		border-radius: 5px; background: $gf-card;
+	}
+	.act-btn.on { color: #fdf6e6; background: $gf-cinnabar; border-color: $gf-gold; }
+
+	.session-filter-row { flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 14px 7px; }
+	.filter-tab { padding: 5px 11px; font-size: var(--fs-caption); color: $gf-ink-2; border: 0.5px solid $gf-line; border-radius: 499.5px; background: $gf-card; }
+	.filter-tab.on { color: $gf-paper; background: $gf-indigo; border-color: $gf-indigo; }
+	.filter-total { margin-left: auto; font-size: var(--fs-caption); color: $gf-ink-3; }
+	.list-state { padding: 12px 0; text-align: center; font-size: var(--fs-caption); color: $gf-ink-3; }
+
+	.list-pad { padding-top: 2px; }
+	.customer-card { padding: 11px 10px; }
+	.c-head { display: flex; align-items: center; gap: 8px; }
+	.c-avatar {
+		flex-shrink: 0; width: 38px; height: 38px; border-radius: 6px;
+		display: flex; align-items: center; justify-content: center;
+		color: #fdf6e6; font-size: var(--fs-subtitle); font-weight: 700;
+		overflow: hidden;
+	}
+	.c-avatar-img { width: 100%; height: 100%; display: block; }
+	.c-mid { flex: 1; min-width: 0; }
+	.c-name-row { display: flex; align-items: center; gap: 6px; }
+	.c-name { flex: 1; min-width: 0; font-size: var(--fs-body); font-weight: 600; color: $gf-ink; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.c-name-nick { color: $gf-ink; }
+	.c-name-remark { margin-left: 3px; font-size: calc(var(--fs-caption) + 1px); font-weight: 400; color: $gf-ink-3; }
+	.c-unread {
+		flex-shrink: 0; min-width: 17px; height: 17px; line-height: 17px; text-align: center;
+		padding: 0 4px; font-size: var(--fs-caption); color: #fdf6e6; background: $gf-cinnabar; border-radius: 499.5px;
+	}
+	/* 客户渠道标记(未读角标左侧): 有渠道显示图标, 未设置显示 + 号, 点击弹出选择 */
+	.chan-badge {
+		flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; overflow: hidden;
+		display: flex; align-items: center; justify-content: center;
+		background: rgba(58, 74, 82, 0.06); border: 0.5px solid $gf-line;
+	}
+	.chan-img { width: 100%; height: 100%; display: block; }
+	.chan-empty { font-size: 13px; line-height: 1; color: $gf-ink-3; }
+	.c-preview { display: block; margin-top: 4px; font-size: calc(var(--fs-caption) + 1px); color: $gf-ink-3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.c-time { flex-shrink: 0; font-size: calc(var(--fs-caption) - 0.5px); color: $gf-ink-3; }
+	.c-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+	.c-admin { margin-left: auto; font-size: calc(var(--fs-caption) - 0.5px); color: $gf-ink-3; }
+
+	/* 备注弹窗 */
+	.gf-sheet { width: 84vw; }
+	.gf-sheet-bd { padding: 5px 0 10px; }
+	.remark-full-label { display: block; margin-bottom: 3px; font-size: var(--fs-caption); color: $gf-ink-3; }
+	.remark-full-text { display: block; margin-bottom: 9px; font-size: var(--fs-body); line-height: 1.5; color: $gf-ink; word-break: break-all; }
+	.gf-sheet-ft { display: flex; gap: 8px; }
+	.gf-sheet-ft .gf-btn { flex: 1; }
+
+	/* 长按菜单 */
+	.ctx-mask { position: fixed; inset: 0; z-index: 99; }
+	.ctx-menu {
+		position: absolute; width: 100px; background: $gf-card;
+		border: 0.5px solid $gf-line; border-radius: 6px; overflow: hidden;
+		box-shadow: 0 4px 15px rgba(26, 24, 21, 0.18);
+	}
+	.ctx-item { padding: 11px 12px; font-size: calc(var(--fs-body) - 1px); color: $gf-ink; border-bottom: 0.5px solid $gf-line-soft; }
+	.ctx-item:last-child { border-bottom: none; }
+
+	/* 订单状态选择 */
+	.os-item { padding: 9px 10px; margin-bottom: 4px; border: 0.5px solid $gf-line-soft; border-radius: 4px; }
+	.os-item.on { border-color: $gf-cinnabar; background: rgba(178, 58, 46, 0.05); }
+
+	/* 客户渠道选择 */
+	.chan-opt {
+		display: flex; align-items: center; gap: 8px;
+		padding: 8px 10px; margin-bottom: 4px;
+		border: 0.5px solid $gf-line-soft; border-radius: 4px;
+	}
+	.chan-opt.on { border-color: $gf-cinnabar; background: rgba(178, 58, 46, 0.05); }
+	.chan-opt-img { width: 24px; height: 24px; flex-shrink: 0; border-radius: 4px; display: block; }
+	.chan-opt-empty { width: 24px; flex-shrink: 0; text-align: center; font-size: 13px; color: $gf-ink-3; }
+	.chan-opt-name { font-size: var(--fs-body); color: $gf-ink; }
+
+	/* 全局搜索 */
+	.sheet-wide { width: calc(100% - 20px); }
+	.global-search-row { display: flex; gap: 6px; margin-bottom: 8px; }
+	.global-search-btn { flex-shrink: 0; height: 36px; line-height: 36px; padding: 0 14px; }
+	.global-item {
+		padding: 9px 10px; margin-bottom: 6px;
+		background: rgba(58, 74, 82, 0.04); border: 0.5px solid $gf-line-soft; border-radius: 5px;
+	}
+	.global-top { display: flex; align-items: center; gap: 6px; }
+	.global-name { flex: 1; min-width: 0; font-size: calc(var(--fs-body) - 1px); font-weight: 600; color: $gf-ink; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.global-time { flex-shrink: 0; font-size: calc(var(--fs-caption) - 0.5px); color: $gf-ink-3; }
+	.global-preview { display: block; margin-top: 5px; font-size: calc(var(--fs-caption) + 1px); line-height: 1.6; color: $gf-ink-2; word-break: break-all; }
+	.global-go { display: block; margin-top: 4px; font-size: var(--fs-caption); color: $gf-cinnabar; text-align: right; }
+
+	/* ============================================================
+	 * 适老化 CSS 变量覆盖（所有字号引用 var(--fs-body / --fs-subtitle / --fs-caption / --fs-title)）
+	 * 根容器 page-shell 挂 .a11y.a11y-lvN 类 → a11y.scss 注入对应档位 CSS 变量
+	 * ============================================================ */
+	.page.gf-page {
+		.gf-title { font-size: var(--fs-title); }
+		.gf-subtitle { font-size: calc(var(--fs-caption) - 0.5px); }
+		.gf-tag { font-size: var(--fs-caption); }
+		.gf-state-text { font-size: calc(var(--fs-body) - 1px); }
+
+		/* 运营公告 */
+		.kf-tip-title { font-size: calc(var(--fs-subtitle) + 1px); }
+		.kf-tip-summary { font-size: var(--fs-caption); }
+		.kf-tip-sub { font-size: calc(var(--fs-caption) + 1px); }
+		.kf-tip-line { font-size: var(--fs-caption); }
+		.kf-tip-arrow { font-size: var(--fs-caption); }
+
+		/* 操作条 */
+		.search-ico { font-size: var(--fs-subtitle); }
+		.search-input { font-size: calc(var(--fs-body) - 1px); }
+		.act-btn { font-size: var(--fs-subtitle); }
+
+		/* 客户卡片 */
+		.c-avatar { font-size: var(--fs-subtitle); }
+		.c-name { font-size: var(--fs-body); }
+		.c-name-nick { font-size: calc(var(--fs-caption) + 1px); }
+		.c-unread { font-size: var(--fs-caption); }
+		.c-preview { font-size: calc(var(--fs-caption) + 1px); }
+		.c-time { font-size: calc(var(--fs-caption) - 0.5px); }
+		.c-admin { font-size: calc(var(--fs-caption) - 0.5px); }
+
+		/* 更多菜单 */
+		.more-menu-hd { font-size: var(--fs-subtitle); }
+		.more-item-ico { font-size: var(--fs-subtitle); }
+		.more-item-t { font-size: var(--fs-body); }
+		.more-item-d { font-size: var(--fs-caption); }
+		.more-item-go { font-size: calc(var(--fs-title) - 1px); }
+
+		/* 长按菜单 */
+		.ctx-item { font-size: calc(var(--fs-body) - 1px); }
+
+		/* 全局搜索结果 */
+		.global-name { font-size: calc(var(--fs-body) - 1px); }
+		.global-time { font-size: calc(var(--fs-caption) - 0.5px); }
+		.global-preview { font-size: calc(var(--fs-caption) + 1px); }
+		.global-go { font-size: var(--fs-caption); }
+	}
+
+	/* ---------- 字体设置弹窗 ---------- */
+	.font-scale-bd { padding-top: 16px; }
+	.fs-preview {
+		background: rgba(253, 246, 230, 0.7);
+		border: 0.5px solid $gf-line-soft;
+		border-radius: 7px;
+		padding: 12px 13px;
+		margin-bottom: 16px;
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+	}
+	.fs-preview-name {
+		font-weight: 700;
+		color: $gf-ink;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	}
+	.fs-preview-msg { color: $gf-ink-2; line-height: 1.6; }
+	.fs-preview-time { color: $gf-ink-3; letter-spacing: 0.5px; }
+
+	.fs-slider {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		position: relative;
+		padding: 0 4px;
+	}
+	.fs-slider::before {
+		/* 横向连接线 */
+		content: '';
+		position: absolute;
+		left: 20px;
+		right: 20px;
+		top: 17px;
+		height: 1px;
+		background: $gf-line;
+		z-index: 0;
+	}
+	.fs-dot {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		position: relative;
+		z-index: 1;
+		cursor: pointer;
+	}
+	.fs-circle {
+		width: 34px;
+		height: 34px;
+		border-radius: 50%;
+		border: 1px solid $gf-line;
+		background: #fffdf7;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		font-weight: 700;
+		color: $gf-ink-3;
+		transition: all 0.18s ease;
+	}
+	.fs-dot.on .fs-circle {
+		background: $gf-cinnabar;
+		border-color: $gf-cinnabar;
+		color: #fffdf7;
+		box-shadow: 0 3px 9px rgba(178, 58, 46, 0.3);
+		transform: scale(1.08);
+	}
+	.fs-dot-label {
+		font-size: var(--fs-caption);
+		color: $gf-ink-3;
+		letter-spacing: 0.5px;
+	}
+	.fs-dot.on .fs-dot-label {
+		color: $gf-cinnabar;
+		font-weight: 700;
+	}
+	.fs-reset {
+		text-align: center;
+		padding: 12px 0 4px;
+		font-size: calc(var(--fs-caption) + 1px);
+		color: $gf-ink-3;
+		letter-spacing: 0.5px;
+	}
+</style>

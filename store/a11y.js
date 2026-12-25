@@ -25,11 +25,11 @@ const LEVELS = [
 ]
 
 const LEVEL_VARS = {
-	1: { fsBody: '27rpx', fsSubtitle: '24rpx', fsCaption: '20rpx', fsTitle: '40rpx', hitMin: '88rpx' },
-	2: { fsBody: '30rpx', fsSubtitle: '26rpx', fsCaption: '24rpx', fsTitle: '44rpx', hitMin: '92rpx' },
-	3: { fsBody: '34rpx', fsSubtitle: '30rpx', fsCaption: '27rpx', fsTitle: '48rpx', hitMin: '100rpx' },
-	4: { fsBody: '38rpx', fsSubtitle: '34rpx', fsCaption: '30rpx', fsTitle: '56rpx', hitMin: '108rpx' },
-	5: { fsBody: '44rpx', fsSubtitle: '40rpx', fsCaption: '34rpx', fsTitle: '64rpx', hitMin: '120rpx' }
+	1: { fsBody: '13.5px', fsSubtitle: '12px', fsCaption: '10px', fsTitle: '20px', hitMin: '44px' },
+	2: { fsBody: '15px', fsSubtitle: '13px', fsCaption: '12px', fsTitle: '22px', hitMin: '46px' },
+	3: { fsBody: '17px', fsSubtitle: '15px', fsCaption: '13.5px', fsTitle: '24px', hitMin: '50px' },
+	4: { fsBody: '19px', fsSubtitle: '17px', fsCaption: '15px', fsTitle: '28px', hitMin: '54px' },
+	5: { fsBody: '22px', fsSubtitle: '20px', fsCaption: '17px', fsTitle: '32px', hitMin: '60px' }
 }
 
 // ============ 单例状态（模块级，所有组件共享同一份） ============
@@ -174,68 +174,17 @@ function swipeThreshold(original = 50) {
 // ============ 旧方案兼容 ============
 const OLD_SCALE_MAP = { 1: 1.0, 2: 1.15, 3: 1.3, 4: 1.5, 5: 1.75 }
 function getFontScale() { return OLD_SCALE_MAP[getEffectiveLevel()] || 1.0 }
-function scaleRpx(base) { return Math.round(base * getFontScale()) + 'rpx' }
-
-// ================= Vue mixin（向后兼容） =================
-/**
- * 全局 mixin — 组件 data/computed 自动与 store 同步
- * 每个组件实例只持有"响应式镜像"，实际状态在模块级单例
- * 订阅 store 变化 → 自动更新组件实例 data → computed 重算 → 模板重渲染
- *
- * 用法：main.js 全局注册 Vue.mixin(a11yMixin)
- */
-const a11yMixin = {
-	data() {
-		return {
-			a11yLevel: _level,
-			sysFontBoost: _sysBoost
-		}
-	},
-	computed: {
-		effectiveLevel() { return Math.min(LEVEL_MAX, (this.a11yLevel || 1) + (this.sysFontBoost || 0)) },
-		isA11yBig() { return this.effectiveLevel >= 3 },
-		isA11yHuge() { return this.effectiveLevel >= 4 },
-		fontScale() { return OLD_SCALE_MAP[this.effectiveLevel] || 1.0 }
-	},
-	created() {
-		this._a11yUnsub = subscribe((s) => {
-			this.a11yLevel = s.a11yLevel
-			this.sysFontBoost = s.sysFontBoost
-		})
-	},
-	beforeDestroy() {
-		if (this._a11yUnsub) this._a11yUnsub()
-	},
-	onLaunch() { initA11y() },
-	onShow() { initA11y() },
-	methods: {
-		a11yInit() { initA11y() },
-		a11ySetLevel(n) { setLevel(n) },
-		a11yLabel() { return getLabel() },
-		a11yLevels() { return getLevels() },
-		relaxCountdown, longPressDelay, swipeThreshold,
-		// 旧 API 兼容
-		fontScaleLevels() { return getLevels() },
-		fontScaleLevelLabel() { return getLabel() },
-		fontScaleLevelIndex() { return getEffectiveLevel() - 1 },
-		setFontScaleLevel(idx) { setLevel(Number(idx) + 1) },
-		setFontScale(n) {
-			const lv = Math.max(LEVEL_MIN, Math.min(LEVEL_MAX, Math.round((Number(n) - 1) / 0.1875) + 1))
-			setLevel(lv)
-		},
-		scaleRpx,
-		scaleRpxNum(base) { return Math.round(base * getFontScale()) }
-	}
-}
+// uni-app x 不再使用 mixin；组合式入口见 composables/useA11y.js
+// 单位统一为 px（x 不支持 rpx），保留 scaleRpx 名称仅作旧调用兼容
+function scalePx(base) { return Math.round(base * getFontScale()) + 'px' }
+function scaleRpx(base) { return scalePx(base) }
 
 export {
-	a11yMixin,
-	initA11y, setLevel, getLevel, getEffectiveLevel, getLabel, getLevels, getLevelVars, subscribe,
+	initA11y, setLevel, getLevel, getSysBoost, getEffectiveLevel, getLabel, getLevels, getLevelVars, subscribe,
 	relaxCountdown, longPressDelay, swipeThreshold,
-	getFontScale, scaleRpx,
+	getFontScale, scalePx, scaleRpx,
 	LEVELS, LEVEL_MIN, LEVEL_MAX, LEVEL_DEFAULT, STORAGE_KEY
 }
-export default a11yMixin
 
 // ========= 模块加载时立即初始化一次 =========
 // 确保任何组件（包括 page-shell 子组件）创建时，模块级单例已经持有正确的 storage 值

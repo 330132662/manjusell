@@ -1,0 +1,1017 @@
+<template>
+	<page-shell>
+		<view class="page gf-page" :style="capsuleSafeStyle">
+			<view class="gf-topbar">
+				<view class="gf-topbar-mid">
+					<text class="gf-title">鼎耀工作台</text>
+					<!-- <text class="gf-subtitle">公告 · 登录</text> -->
+				</view>
+				<view class="topbar-holder"></view>
+			</view>
+
+			<scroll-view scroll-y class="gf-scroll">
+				<view class="gf-pad">
+					<!-- ===== 上：公告板（暂时隐藏） ===== -->
+					<view v-if="false" class="gf-card board">
+						<view class="gf-card-title">
+							<text>公告板</text>
+							<text class="gf-card-title-sub">{{ notices.length }} 则公告</text>
+						</view>
+
+						<view class="board-lead">
+							<text class="board-lead-mark">告</text>
+							<text class="board-lead-text">欢迎来到企业工作台，如果您是学员，请通过购买渠道联系陪跑老师。</text>
+						</view>
+
+						<view v-if="notices.length">
+							<view v-for="item in notices" :key="item.id" class="notice"
+								:class="{ open: expandedId === item.id }" @click="toggleNotice(item.id)">
+								<view class="notice-head">
+									<text class="notice-tag" :class="item.tagClass">{{ item.tag }}</text>
+									<text class="notice-title">{{ item.title }}</text>
+									<text class="notice-arrow">{{ expandedId === item.id ? '收起' : '展开' }}</text>
+								</view>
+								<text class="notice-date">{{ item.date }}</text>
+								<view v-if="expandedId === item.id" class="notice-body">
+									<text class="notice-content">{{ item.content }}</text>
+								</view>
+							</view>
+						</view>
+						<view v-else class="gf-state small">
+							<text class="gf-state-text">暂无公告</text>
+						</view>
+					</view>
+
+					<!-- ===== 学员中心入口：微信静默登录（后端拿到 unionid 即成功）进入视频上传 ===== -->
+					<view class="student-card" @click="onStudentCardTap">
+						<view class="login-card-hd">
+							<view class="gf-seal student-seal">学</view>
+							<view class="login-card-hd-txt">
+								<text class="login-card-title">学员中心</text>
+								<!-- <text class="login-card-sub">课程学习 · 作业上传</text> -->
+							</view>
+							<view class="card-enter-btn student-btn">进入学员中心</view>
+						</view>
+						<text class="login-card-desc">微信授权登录 · 上传学习视频</text>
+					</view>
+
+					<!-- ===== 下：登录入口 ===== -->
+					<view class="login-card">
+						<view class="login-card-hd">
+							<view class="gf-seal">内部</view>
+							<view class="login-card-hd-txt">
+								<text class="login-card-title">登录入口</text>
+								<!-- <text class="login-card-sub">请由此登录工作台</text> -->
+							</view>
+							<view class="card-enter-btn login-btn" @click="goAnchorLogin">进入登录</view>
+						</view>
+
+						<text class="login-card-desc">排班开播 · 客户服务</text>
+						<!-- <text class="login-hint">请使用账号密码登录，登录后方可进入工作台</text> -->
+					</view>
+
+					<!-- <text class="gf-hint gf-hint-c">浏览公告无需登录；如需相关操作，请从上方入口登录。</text> -->
+
+					<!-- ===== 底部：视频播放器（COS 视频，不自动播放） ===== -->
+					<view class="gf-card video-card">
+						<view class="gf-card-title">
+							<text>{{ videoTitle }}</text>
+							<text v-if="videoUrl" class="gf-card-title-sub">点击播放</text>
+						</view>
+
+						<video v-if="videoUrl" class="video-player" :src="videoUrl" :poster="videoPoster"
+							:autoplay="false" :controls="true" :show-play-btn="true" :show-fullscreen-btn="true"
+							:enable-progress-gesture="true" object-fit="contain" @error="onVideoError"></video>
+						<view v-else class="video-placeholder">
+							<text class="video-placeholder-ico">▶</text>
+							<text class="video-placeholder-text">视频地址未配置</text>
+							<text class="video-placeholder-sub">请在 utils/config.js 填写 COS_VIDEO_URL</text>
+						</view>
+
+					</view>
+
+					<!-- ===== 字体大小调节 ===== -->
+					<view class="font-scale-entry" @click="openFontScale">
+						<view class="fse-ico">字</view>
+						<view class="fse-main">
+							<text class="fse-t">字体大小</text>
+							<text class="fse-d">当前 · {{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
+						</view>
+						<text class="fse-go">›</text>
+					</view>
+
+					<!-- ===== 分享给好友（小程序 open-type=share 触发 onShareAppMessage） ===== -->
+					<!-- #ifdef MP-WEIXIN -->
+					<button class="share-btn" open-type="share">
+						<text class="share-btn-ico">➦</text>
+						<text>分享给好友</text>
+					</button>
+					<!-- #endif -->
+					<!-- 联系技术老师（企微「联系我」插件卡片）已迁移至 pages/contact-teacher/index -->
+				</view>
+			</scroll-view>
+
+			<!-- 字体大小设置弹窗 -->
+			<view v-if="fontScaleVisible" class="gf-mask" @click="fontScaleVisible = false">
+				<view class="gf-sheet" @click.stop>
+					<view class="gf-sheet-hd"><text>字体大小</text><text class="gf-sheet-x"
+							@click="fontScaleVisible = false">✕</text></view>
+					<view class="gf-sheet-bd font-scale-bd">
+						<!-- 预览区 -->
+						<view class="fs-preview">
+							<text class="fs-preview-name" :style="{ fontSize: scaleRpx(34) }">鼎耀工作台 · 登录入口</text>
+							<text class="fs-preview-msg" :style="{ fontSize: scaleRpx(24) }">点击下方按钮进入相应功能模块。</text>
+							<text class="fs-preview-time" :style="{ fontSize: scaleRpx(20) }">当前档位 ·
+								{{ fontScaleLevelLabel() }} · {{ fontScale.toFixed(2) }}x</text>
+						</view>
+						<!-- 横向 5 档 -->
+						<view class="fs-slider">
+							<view v-for="(lv, i) in fontScaleLevels()" :key="i" class="fs-dot"
+								:class="{ on: fontScaleLevelIndex() === i }" @click="chooseFontScaleLevel(i)">
+								<view class="fs-circle">
+									<text :style="{ fontSize: scaleRpx(14 + i * 2) }">A</text>
+								</view>
+								<text class="fs-dot-label">{{ lv.label }}</text>
+							</view>
+						</view>
+						<!-- 恢复默认 -->
+						<view class="fs-reset" @click="chooseFontScaleLevel(0)">恢复默认（标准 1.0x）</view>
+					</view>
+					<view class="gf-sheet-ft">
+						<view class="gf-btn gf-btn-ghost" @click="fontScaleVisible = false">完成</view>
+					</view>
+				</view>
+			</view>
+			<view class="font-scale-entry" style="margin-inline: 10px;">工业和信息化部 备案号 鲁ICP备2026027590号-2X</view>
+		</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import {
+		goLoginPage,
+		HOME_PAGE,
+		ENTRY_PAGE,
+		STUDENT_UPLOAD_PAGE,
+		getValidSession,
+		setLoginSession,
+		normalizeAdminToken
+	} from '@/utils/auth'
+	import {
+		COS_VIDEO_URL,
+		COS_VIDEO_POSTER,
+		COS_VIDEO_TITLE,
+		STUDENT_MINI_APP_ID,
+		STUDENT_MINI_APP_PATH,
+		STUDENT_MINI_APP_ENV_VERSION,
+		STUDENT_MINI_APP_SOURCE
+	} from '@/utils/config'
+	import {
+		miniappLogin,
+		getWxLoginUrl,
+		wxLoginTicket
+		// 头像/昵称不再强制：uni.login 拿到 code 换 unionid 即算登录成功。
+		// saveStudentProfile / wxUpload 保留在 api 中供后续「完善资料」入口使用，此处不再调用。
+	} from '@/api'
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+import { useA11y } from '@/composables/useA11y'
+const { a11yLevel, sysFontBoost, effectiveLevel, fontScale, a11yLabel, a11yLevels, fontScaleLevels, fontScaleLevelLabel, fontScaleLevelIndex, setFontScaleLevel, scaleRpx } = useA11y()
+
+const expandedId = ref(0)
+
+const videoUrl = ref(COS_VIDEO_URL)
+
+const videoPoster = ref(COS_VIDEO_POSTER)
+
+const videoTitle = ref(COS_VIDEO_TITLE || '视频介绍')
+
+const studentLogging = ref(false)
+
+const studentOpening = ref(false)
+
+const fontScaleVisible = ref(false)
+
+const notices = ref([
+
+					{
+						id: 3,
+						tag: '测评',
+						tagClass: 'gf-tag-ink',
+						title: '本月结业测评时间安排',
+						date: '2026-11-08',
+						content: '本月结业测评定于 11 月 28 日 19:00 开始，请留意个人排班与站内提醒，提前做好复习准备。'
+					},
+
+				])
+
+function toggleNotice(id) {
+				expandedId.value = expandedId.value === id ? 0 : id
+			}
+
+function openFontScale() {
+				fontScaleVisible.value = true
+			}
+
+function chooseFontScaleLevel(idx) {
+				setFontScaleLevel(idx)
+			}
+
+function goAnchorLogin() {
+				goLoginPage()
+			}
+
+function onVideoError() {
+				uni.showToast({
+					title: '视频加载失败，请稍后重试',
+					icon: 'none'
+				})
+			}
+
+function onStudentCardTap() {
+
+				openStudentMiniApp()
+
+
+				h5StudentLogin()
+
+			}
+
+function openStudentMiniApp() {
+				if (studentOpening.value) return
+				if (!STUDENT_MINI_APP_ID) {
+					uni.showToast({
+						title: '学员中心小程序未配置',
+						icon: 'none'
+					})
+					return
+				}
+				studentOpening.value = true
+				const basePath = STUDENT_MINI_APP_PATH || ''
+				const joiner = basePath.indexOf('?') >= 0 ? '&' : '?'
+				const path = basePath ? (basePath + joiner + 'from=' + STUDENT_MINI_APP_SOURCE) : ''
+				uni.navigateToMiniProgram({
+					appId: STUDENT_MINI_APP_ID,
+					path,
+					extraData: {
+						source: STUDENT_MINI_APP_SOURCE
+					},
+					envVersion: STUDENT_MINI_APP_ENV_VERSION || 'release',
+					success: () => {
+						console.info('[student-miniapp] 跳转成功')
+					},
+					fail: (err) => {
+						const msg = (err && err.errMsg) || ''
+
+						if (msg.indexOf('cancel') >= 0) return
+						console.warn('[student-miniapp] 跳转失败', err)
+						uni.showToast({
+							title: '跳转学员中心失败，请稍后重试',
+							icon: 'none'
+						})
+					},
+					complete: () => {
+						studentOpening.value = false
+					}
+				})
+			}
+
+async function miniappStudentLogin() {
+				studentLogging.value = true
+				uni.showLoading({
+					title: ""
+				})
+				try {
+					const loginRes = await uni.login({
+						provider: 'weixin'
+					})
+					const code = (loginRes && loginRes.code) || ((loginRes || [])[0] || {}).code
+
+					if (!code) {
+						uni.hideLoading()
+						throw new Error('获取微信登录凭证失败')
+					}
+
+					uni.showLoading({
+						title: ""
+					})
+					const res = await miniappLogin(code)
+
+					if (!res || !res.token) {
+						throw new Error('登录失败，请重试');
+						uni.hideLoading();
+					}
+
+
+					if (res.is_admin && res.admin_token) {
+						setLoginSession('admin', normalizeAdminToken(res.admin_token), {
+							studentToken: res.token,
+							uid: res.uid,
+							sessionId: res.openid || res.union_id
+						})
+						if (res.uid) uni.setStorageSync('uid', res.uid)
+						uni.showToast({
+							title: '管理员登录成功',
+							icon: 'success'
+						})
+						setTimeout(() => {
+							uni.reLaunch({
+								url: ENTRY_PAGE
+							})
+						}, 500)
+						return
+					}
+
+
+					setLoginSession('student', res.token, {
+						uid: res.uid,
+						sessionId: res.openid || res.union_id
+					})
+					if (res.uid) uni.setStorageSync('uid', res.uid)
+					if (res.openid) uni.setStorageSync('openid', res.openid)
+					if (res.union_id) uni.setStorageSync('union_id', res.union_id)
+
+					if (res.nickname || res.avatar) {
+						uni.setStorageSync('student_profile', {
+							nickname: res.nickname || '',
+							avatar: res.avatar || ''
+						})
+					}
+					uni.showToast({
+						title: '登录成功',
+						icon: 'success'
+					})
+					setTimeout(() => {
+						uni.navigateTo({
+							url: STUDENT_UPLOAD_PAGE
+						})
+					}, 500)
+				} catch (e) {
+
+					uni.showToast({
+						title: (e && (e.errMsg || e.message)) || '登录失败，请重试',
+						icon: "none"
+					})
+				} finally {
+					studentLogging.value = false
+				}
+			}
+
+function h5StudentLogin() {
+
+				const ua = (navigator.userAgent || '').toLowerCase()
+				if (ua.indexOf('micromessenger') === -1) {
+					uni.showToast({
+						title: '请在微信中打开后登录',
+						icon: 'none'
+					})
+					return
+				}
+				const back = window.location.href
+				window.location.href = getWxLoginUrl(back)
+
+
+				uni.showToast({
+					title: '当前环境暂不支持微信授权',
+					icon: 'none'
+				})
+
+			}
+
+function readH5Ticket(options) {
+
+				try {
+					const fromOptions = options && options.ticket
+					if (fromOptions) return decodeURIComponent(fromOptions)
+					const hash = window.location.hash || ''
+					const qIdx = hash.indexOf('?')
+					if (qIdx === -1) return ''
+					const params = new URLSearchParams(hash.substring(qIdx + 1))
+					return params.get('ticket') || ''
+				} catch (e) {
+					return ''
+				}
+
+
+				return ''
+
+			}
+
+async function exchangeTicketAndGo(ticket) {
+				try {
+					const res = await wxLoginTicket(ticket)
+					if (!res || !res.token) throw new Error('登录票据无效')
+
+					if (res.is_admin && res.admin_token) {
+						setLoginSession('admin', normalizeAdminToken(res.admin_token), {
+							studentToken: res.token,
+							uid: res.uid,
+							sessionId: res.openid || res.union_id
+						})
+						if (res.uid) uni.setStorageSync('uid', res.uid)
+						if (res.openid) uni.setStorageSync('openid', res.openid)
+						if (res.union_id) uni.setStorageSync('union_id', res.union_id)
+						uni.reLaunch({
+							url: ENTRY_PAGE
+						})
+						return
+					}
+					setLoginSession('student', res.token, {
+						uid: res.uid,
+						sessionId: res.openid || res.union_id
+					})
+					if (res.uid) uni.setStorageSync('uid', res.uid)
+					if (res.openid) uni.setStorageSync('openid', res.openid)
+					if (res.union_id) uni.setStorageSync('union_id', res.union_id)
+					if (res.nickname || res.avatar) {
+						uni.setStorageSync('student_profile', {
+							nickname: res.nickname || '',
+							avatar: res.avatar || ''
+						})
+					}
+					uni.reLaunch({
+						url: STUDENT_UPLOAD_PAGE
+					})
+				} catch (e) {
+					uni.showToast({
+						title: (e && e.message) || '授权登录失败，请重试',
+						icon: 'none'
+					})
+				}
+			}
+
+onLoad((options) => {
+
+
+			const ticket = readH5Ticket(options)
+			if (ticket) {
+				exchangeTicketAndGo(ticket)
+				return
+			}
+
+
+
+			const session = getValidSession()
+			if (session && session.role === 'admin') {
+				uni.reLaunch({
+					url: HOME_PAGE
+				})
+			}
+		})
+
+onShareAppMessage(() => {
+			return {
+				title: '鼎耀工作台 · 学员中心',
+				path: '/pages/not-logged/index',
+				imageUrl: COS_VIDEO_POSTER && /^https?:\/\//i.test(COS_VIDEO_POSTER) ? COS_VIDEO_POSTER : ''
+			}
+		})
+
+onShareTimeline(() => {
+			return {
+				title: '鼎耀工作台 · 学员中心',
+				query: ''
+			}
+		})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../styles/guofeng-vars.scss';
+
+	.page {
+		height: 100vh;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.topbar-holder {
+		width: 32px;
+	}
+
+	/* 公告板 */
+	.board-lead {
+		display: flex;
+		align-items: flex-start;
+		gap: 7px;
+		padding: 8px 9px;
+		margin-bottom: 4px;
+		background: rgba(201, 162, 75, 0.1);
+		border: 0.5px solid $gf-line-soft;
+		border-radius: 5px;
+	}
+
+	.board-lead-mark {
+		flex-shrink: 0;
+		width: 20px;
+		height: 20px;
+		line-height: 20px;
+		text-align: center;
+		font-size: 11px;
+		font-weight: 700;
+		color: $gf-cinnabar;
+		border: 1px solid $gf-cinnabar;
+		border-radius: 3px;
+		background: rgba(178, 58, 46, 0.06);
+	}
+
+	.board-lead-text {
+		flex: 1;
+		font-size: 11.5px;
+		line-height: 1.6;
+		color: $gf-ink-2;
+	}
+
+	.notice {
+		padding: 10px 2px;
+		border-bottom: 0.5px solid $gf-line-soft;
+	}
+
+	.notice-head {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.notice-tag {
+		flex-shrink: 0;
+		display: inline-flex;
+		align-items: center;
+		height: 19px;
+		padding: 0 7px;
+		border-radius: 3px;
+		font-size: 10px;
+		line-height: 1;
+		letter-spacing: 0.5px;
+	}
+
+	.notice-title {
+		flex: 1;
+		font-size: 13.5px;
+		font-weight: 600;
+		color: $gf-ink;
+		line-height: 1.4;
+	}
+
+	.notice-arrow {
+		flex-shrink: 0;
+		font-size: 10.5px;
+		color: $gf-ink-3;
+	}
+
+	.notice-date {
+		display: block;
+		margin-top: 5px;
+		margin-left: 1px;
+		font-size: 10.5px;
+		color: $gf-ink-3;
+	}
+
+	.notice-body {
+		margin-top: 7px;
+		padding: 8px 9px;
+		background: rgba(255, 255, 255, 0.7);
+		border-left: 2px solid $gf-gold;
+		border-radius: 0 4px 4px 0;
+	}
+
+	.notice-content {
+		font-size: 12px;
+		line-height: 1.7;
+		color: $gf-ink-2;
+	}
+
+	/* 学员中心入口 */
+	.student-card {
+		position: relative;
+		background: $gf-card;
+		border: 0.5px solid $gf-line;
+		border-radius: 9px;
+		padding: 15px 14px 14px;
+		margin-bottom: 11px;
+		box-shadow: 0 4px 12px rgba(58, 74, 82, 0.08);
+		overflow: hidden;
+	}
+
+	.student-card::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 3px;
+		background: linear-gradient(90deg, $gf-ink 0%, $gf-gold 60%, rgba(201, 162, 75, 0.2) 100%);
+	}
+
+	.student-seal {
+		background: rgba(58, 74, 82, 0.08);
+		border-color: $gf-ink;
+		color: $gf-ink;
+	}
+
+	.student-btn {
+		background: linear-gradient(90deg, $gf-ink 0%, #2e3a41 100%);
+	}
+
+	/* 登录入口 */
+	.login-card {
+		position: relative;
+		background: $gf-card;
+		border: 0.5px solid $gf-line;
+		border-radius: 9px;
+		padding: 15px 14px 14px;
+		margin-bottom: 11px;
+		box-shadow: 0 4px 12px rgba(178, 58, 46, 0.08);
+		overflow: hidden;
+	}
+
+	.login-card::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 3px;
+		background: linear-gradient(90deg, $gf-cinnabar 0%, $gf-gold 60%, rgba(201, 162, 75, 0.2) 100%);
+	}
+
+	.login-card-hd {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+	}
+
+	.login-card-hd-txt {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+	}
+
+	.login-card-title {
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		font-size: 17px;
+		font-weight: 700;
+		color: $gf-ink;
+		letter-spacing: 1px;
+	}
+
+	.login-card-sub {
+		font-size: 11px;
+		color: $gf-ink-3;
+	}
+
+	.login-card-desc {
+		display: block;
+		margin: 7px 0 0;
+		font-size: 12px;
+		line-height: 1.6;
+		color: $gf-ink-2;
+	}
+
+	/* 入口按钮：收进标题行右侧，压缩卡片纵向高度 */
+	.card-enter-btn {
+		flex-shrink: 0;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 26px;
+		padding: 5px 10px;
+		margin: 0;
+		border-radius: 5px;
+		font-size: 11.5px;
+		font-weight: 700;
+		letter-spacing: 0.5px;
+		line-height: 1.2;
+		white-space: nowrap;
+		color: #fdf6e6;
+		border: 0.5px solid $gf-gold;
+		box-shadow: 0 2px 6px rgba(178, 58, 46, 0.18);
+	}
+
+	.login-btn {
+		background: linear-gradient(180deg, #c0463a 0%, $gf-cinnabar 100%);
+	}
+
+	.login-hint {
+		display: block;
+		margin-top: 9px;
+		text-align: center;
+		font-size: 10px;
+		color: $gf-ink-3;
+	}
+
+	/* 视频播放器 */
+	.video-card {
+		padding-bottom: 10px;
+	}
+
+	.video-player {
+		display: block;
+		width: 100%;
+		/* rpx 随屏宽等比缩放，接近 16:9；不用 padding 撑高以兼容小程序/App 原生 video */
+		height: 195px;
+		background: #000;
+		border-radius: 5px;
+	}
+
+	.video-placeholder {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		height: 180px;
+		background: rgba(58, 74, 82, 0.06);
+		border: 0.5px dashed $gf-line;
+		border-radius: 5px;
+	}
+
+	.video-placeholder-ico {
+		width: 40px;
+		height: 40px;
+		line-height: 40px;
+		text-align: center;
+		border-radius: 50%;
+		border: 1px solid $gf-line;
+		font-size: 17px;
+		color: $gf-cinnabar;
+		padding-left: 2px;
+	}
+
+	.video-placeholder-text {
+		margin-top: 9px;
+		font-size: 13px;
+		color: $gf-ink-2;
+	}
+
+	.video-placeholder-sub {
+		margin-top: 4px;
+		font-size: 10px;
+		color: $gf-ink-3;
+	}
+
+	/* 分享给好友 */
+	.share-btn {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		width: 100%;
+		height: 42px;
+		margin-top: 2px;
+		font-size: 13px;
+		color: $gf-ink;
+		background: $gf-card;
+		border: 0.5px solid $gf-line;
+		border-radius: 7px;
+		line-height: 1;
+	}
+
+	.share-btn::after {
+		border: none;
+	}
+
+	.share-btn-ico {
+		font-size: 15px;
+		color: $gf-cinnabar;
+	}
+
+	/* ============================================================
+	 * 适老化 CSS 变量覆盖
+	 * 根容器 page-shell 挂 .a11y.a11y-lvN → a11y.scss 注入档位变量
+	 * ============================================================ */
+	.page.gf-page {
+		.gf-title {
+			font-size: var(--fs-title);
+		}
+
+		.gf-tag {
+			font-size: var(--fs-caption);
+		}
+
+		.gf-state-text {
+			font-size: calc(var(--fs-body) - 1px);
+		}
+
+		/* 登录卡片 */
+		.login-card-title {
+			font-size: calc(var(--fs-title) - 3px);
+		}
+
+		.login-card-sub {
+			font-size: calc(var(--fs-caption) + 1px);
+		}
+
+		.login-card-desc {
+			font-size: var(--fs-subtitle);
+		}
+
+		.card-enter-btn {
+			font-size: calc(var(--fs-caption) + 0.5px);
+		}
+
+		/* 公告 */
+		.board-lead-text {
+			font-size: calc(var(--fs-subtitle) - 0.5px);
+		}
+
+		.notice-tag {
+			font-size: var(--fs-caption);
+		}
+
+		.notice-title {
+			font-size: var(--fs-body);
+		}
+
+		.notice-arrow {
+			font-size: calc(var(--fs-caption) + 0.5px);
+		}
+
+		.notice-date {
+			font-size: calc(var(--fs-caption) + 0.5px);
+		}
+
+		.notice-content {
+			font-size: var(--fs-subtitle);
+		}
+
+		/* 视频占位 */
+		.video-placeholder-text {
+			font-size: calc(var(--fs-subtitle) + 1px);
+		}
+
+		.video-placeholder-sub {
+			font-size: var(--fs-caption);
+		}
+
+		/* 分享按钮 */
+		.share-btn {
+			font-size: calc(var(--fs-subtitle) + 1px);
+		}
+
+		.share-btn-ico {
+			font-size: calc(var(--fs-title) - 5px);
+		}
+	}
+
+	/* ---------- 字体设置入口卡片 ---------- */
+	.font-scale-entry {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: auto;
+		height: 42px;
+		margin-bottom: 9px;
+		padding: 0 12px;
+		background: $gf-card;
+		border: 0.5px solid $gf-line;
+		border-radius: 7px;
+	}
+
+	.fse-ico {
+		flex-shrink: 0;
+		width: 26px;
+		height: 26px;
+		line-height: 26px;
+		text-align: center;
+		border-radius: 4px;
+		font-size: 12px;
+		font-weight: 700;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		color: #8a6a1f;
+		border: 1px solid $gf-gold;
+		background: rgba(201, 162, 75, 0.14);
+	}
+
+	.fse-main {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.fse-t {
+		font-size: 13.5px;
+		font-weight: 600;
+		color: $gf-ink;
+	}
+
+	.fse-d {
+		font-size: 10px;
+		color: $gf-ink-3;
+	}
+
+	.fse-go {
+		font-size: 19px;
+		color: $gf-ink-3;
+	}
+
+	/* ---------- 字体设置弹窗 ---------- */
+	.font-scale-bd {
+		padding-top: 16px;
+	}
+
+	.fs-preview {
+		background: rgba(253, 246, 230, 0.7);
+		border: 0.5px solid $gf-line-soft;
+		border-radius: 7px;
+		padding: 12px 13px;
+		margin-bottom: 16px;
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+	}
+
+	.fs-preview-name {
+		font-weight: 700;
+		color: $gf-ink;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	}
+
+	.fs-preview-msg {
+		color: $gf-ink-2;
+		line-height: 1.6;
+	}
+
+	.fs-preview-time {
+		color: $gf-ink-3;
+		letter-spacing: 0.5px;
+	}
+
+	.fs-slider {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		position: relative;
+		padding: 0 4px;
+	}
+
+	.fs-slider::before {
+		content: '';
+		position: absolute;
+		left: 20px;
+		right: 20px;
+		top: 17px;
+		height: 1px;
+		background: $gf-line;
+		z-index: 0;
+	}
+
+	.fs-dot {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		position: relative;
+		z-index: 1;
+	}
+
+	.fs-circle {
+		width: 34px;
+		height: 34px;
+		border-radius: 50%;
+		border: 1px solid $gf-line;
+		background: #fffdf7;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		font-weight: 700;
+		color: $gf-ink-3;
+		transition: all 0.18s ease;
+	}
+
+	.fs-dot.on .fs-circle {
+		background: $gf-cinnabar;
+		border-color: $gf-cinnabar;
+		color: #fffdf7;
+		box-shadow: 0 3px 9px rgba(178, 58, 46, 0.3);
+		transform: scale(1.08);
+	}
+
+	.fs-dot-label {
+		font-size: 10px;
+		color: $gf-ink-3;
+		letter-spacing: 0.5px;
+	}
+
+	.fs-dot.on .fs-dot-label {
+		color: $gf-cinnabar;
+		font-weight: 700;
+	}
+
+	.fs-reset {
+		text-align: center;
+		padding: 12px 0 4px;
+		font-size: 11px;
+		color: $gf-ink-3;
+		letter-spacing: 0.5px;
+	}
+</style>

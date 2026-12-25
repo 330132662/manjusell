@@ -1,0 +1,335 @@
+﻿<template>
+	<page-shell>
+	<view class="page" :style="capsuleSafeStyle">
+		<watermark-overlay />
+		<view class="topbar">
+			<view class="topbar-back" @click="goBack">‹</view>
+			<text class="topbar-title">站内提醒</text>
+<!--			<view class="topbar-action" @click="readAll">全部已读</view>-->
+		</view>
+
+		<view class="filters">
+			<view class="chip" :class="{ on: status === -1 }" @click="setStatus(-1)">全部</view>
+			<view class="chip" :class="{ on: status === 0 }" @click="setStatus(0)">未读 {{ unread }}</view>
+		</view>
+
+		<scroll-view scroll-y class="body" @scrolltolower="loadMore">
+			<view v-if="loading && list.length === 0" class="state-box">
+				<text class="state-text">加载中…</text>
+			</view>
+
+			<view v-else-if="list.length === 0" class="state-box">
+				<text class="state-icon">🔔</text>
+				<text class="state-text">暂无提醒</text>
+			</view>
+
+			<view v-else class="list">
+				<view v-for="it in list" :key="it.id" class="card" :class="{ unread: it.status === 0 }" @click="openItem(it)">
+					<view class="card-head">
+						<text class="icon">{{ iconOf(it.type) }}</text>
+						<text class="title">{{ it.title }}</text>
+						<text v-if="it.status === 0" class="dot"></text>
+					</view>
+					<text class="content">{{ it.content }}</text>
+					<view class="card-foot">
+						<text class="type">{{ it.type_label }}</text>
+						<text class="time">{{ it.createtime }}</text>
+					</view>
+				</view>
+
+				<view v-if="list.length >= total" class="list-end">没有更多了</view>
+			</view>
+		</scroll-view>
+	</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import { getMyNotifications, readMyNotifications } from '@/api/index'
+	import { goBack as navBack } from '@/utils/nav'
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+import { useShare } from '@/composables/useShare'
+const { copyCurrentPageUrl } = useShare({ registerHooks: true })
+
+const status = ref(-1)
+
+const page = ref(1)
+
+const pageSize = ref(15)
+
+const total = ref(0)
+
+const unread = ref(0)
+
+const list = ref([])
+
+const loading = ref(false)
+
+function iconOf(t) {
+				switch (t) {
+					case 1:
+						return '📋'
+					case 2:
+						return '⏰'
+					case 3:
+						return '🏃'
+					case 4:
+						return '🔁'
+					case 5:
+						return '🛠'
+					case 6:
+						return '✅'
+					default:
+						return '🔔'
+				}
+			}
+
+function setStatus(s) {
+				status.value = s
+				load(true)
+			}
+
+async function load(reset) {
+				if (reset) {
+					page.value = 1
+					list.value = []
+				}
+				loading.value = true
+				try {
+					const res = await getMyNotifications({
+						page: page.value,
+						pageSize: pageSize.value,
+						status: status.value,
+						type: 0
+					})
+					const rows = res.list || []
+					list.value = reset ? rows : list.value.concat(rows)
+					total.value = res.total || 0
+					unread.value = res.unread || 0
+				} catch (e) {
+				} finally {
+					loading.value = false
+				}
+			}
+
+function loadMore() {
+				if (list.value.length >= total.value || loading.value) return
+				page.value += 1
+				load(false)
+			}
+
+async function openItem(it) {
+				if (it.status === 0) {
+					try {
+						await readMyNotifications({ ids: String(it.id) })
+						it.status = 1
+						unread.value = Math.max(0, unread.value - 1)
+					} catch (e) {}
+				}
+
+				if (it.biz_type === 'swap' || it.biz_type === 'leave') {
+					uni.navigateTo({ url: '/pages/my-requests/index' })
+				} else if (it.biz_type === 'cover') {
+					uni.navigateTo({ url: '/pages/grab-list/index' })
+				} else if (it.biz_type === 'plan') {
+					uni.navigateTo({ url: '/pages/my-schedule/index' })
+				}
+			}
+
+function readAll() {
+				uni.showModal({
+					title: '全部已读',
+					content: '把所有未读提醒标记为已读？',
+					success: async (r) => {
+						if (!r.confirm) return
+						try {
+							await readMyNotifications({ ids: '' })
+							uni.showToast({ title: '已全部已读', icon: 'success' })
+							load(true)
+						} catch (e) {}
+					}
+				})
+			}
+
+function goBack() {
+
+				navBack()
+			}
+
+onLoad(() => {
+			load(true)
+		})
+
+onPullDownRefresh(() => {
+			load(true).then(() => uni.stopPullDownRefresh())
+		})
+</script>
+
+<style lang="scss" scoped>
+.page {
+	height: 100vh;
+	background: #f4f7f5;
+	display: flex;
+	flex-direction: column;
+}
+
+.topbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: 48px;
+	padding: 0 12px;
+	background: #1a535c;
+	color: #fff;
+	flex-shrink: 0;
+}
+
+.topbar-back {
+	width: 32px;
+	font-size: 24px;
+	line-height: 48px;
+}
+
+.topbar-title {
+	font-size: 17px;
+	font-weight: 700;
+	flex: 1;
+	text-align: center;
+}
+
+.topbar-action {
+	font-size: 11px;
+	color: rgba(255, 255, 255, 0.85);
+	width: 55px;
+	text-align: right;
+}
+
+.filters {
+	display: flex;
+	gap: 6px;
+	padding: 10px 16px;
+	background: #fff;
+	flex-shrink: 0;
+}
+
+.chip {
+	font-size: 11px;
+	padding: 5px 13px;
+	border-radius: 499.5px;
+	background: #eef4f2;
+	color: #1a535c;
+}
+
+.chip.on {
+	background: #1a535c;
+	color: #fff;
+	font-weight: 700;
+}
+
+.body {
+	flex: 1;
+	overflow: hidden;
+	padding: 10px 16px 20px;
+	box-sizing: border-box;
+}
+
+.state-box {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 70px 0;
+	gap: 10px;
+}
+
+.state-icon {
+	font-size: 40px;
+}
+
+.state-text {
+	font-size: 13px;
+	color: rgba(26, 83, 92, 0.5);
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+}
+
+.card {
+	background: #fff;
+	border-radius: 9px;
+	padding: 11px 12px;
+	box-shadow: 0 2px 7px rgba(26, 83, 92, 0.05);
+}
+
+.card.unread {
+	border-left: 3px solid #1a535c;
+}
+
+.card-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.icon {
+	font-size: 15px;
+}
+
+.title {
+	flex: 1;
+	font-size: 13px;
+	font-weight: 700;
+	color: #1a3a3f;
+}
+
+.dot {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #e8453c;
+}
+
+.content {
+	display: block;
+	margin-top: 5px;
+	font-size: 11px;
+	color: rgba(26, 83, 92, 0.7);
+	line-height: 16px;
+}
+
+.card-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 6px;
+}
+
+.type {
+	font-size: 9px;
+	padding: 1.5px 6px;
+	border-radius: 499.5px;
+	background: #eef4f2;
+	color: #1a535c;
+}
+
+.time {
+	font-size: 10px;
+	color: rgba(26, 83, 92, 0.4);
+}
+
+.list-end {
+	text-align: center;
+	font-size: 10px;
+	color: rgba(26, 83, 92, 0.35);
+	padding: 15px 0 5px;
+}
+</style>

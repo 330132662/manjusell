@@ -1,0 +1,586 @@
+﻿<template>
+	<page-shell>
+	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
+		<view class="gf-topbar">
+			<view class="gf-back" @click="goBack">‹</view>
+			<view class="gf-topbar-mid">
+				<text class="gf-title">访客消息</text>
+				<text class="gf-subtitle">检索 · 对话还原 · AI 分析</text>
+			</view>
+			<view class="topbar-holder"></view>
+		</view>
+
+		<!-- 筛选区 -->
+		<view class="filter-box">
+			<view class="filter-row">
+				<input class="gf-input" v-model="form.visitor" placeholder="external_userid 或昵称" placeholder-class="ph" @confirm="handleSearch" />
+				<input class="gf-input" v-model="form.keyword" placeholder="消息正文包含" placeholder-class="ph" @confirm="handleSearch" />
+				<view class="gf-btn gf-btn-primary search-btn" :class="{ disabled: loading }" @click="handleSearch">{{ loading ? '搜' : '搜索' }}</view>
+			</view>
+			<view class="filter-row">
+				<view class="gf-btn gf-btn-ghost small-btn" @click="moreFilter = !moreFilter">{{ moreFilter ? '收起筛选 ▲' : '更多筛选 ▼' }}</view>
+				<view class="gf-btn gf-btn-ghost small-btn" @click="reset">重置</view>
+				<text class="total-text">共 {{ total }} 条</text>
+			</view>
+			<view v-if="moreFilter" class="filter-more">
+				<view class="gf-field">
+					<text class="gf-label">方向</text>
+					<picker mode="selector" :range="directionLabels" :value="directionIndex" @change="onDirectionPick">
+						<view class="gf-input picker-val">{{ directionLabels[directionIndex] }}</view>
+					</picker>
+				</view>
+				<view class="gf-field">
+					<text class="gf-label">撤回</text>
+					<picker mode="selector" :range="recalledLabels" :value="recalledIndex" @change="onRecalledPick">
+						<view class="gf-input picker-val">{{ recalledLabels[recalledIndex] }}</view>
+					</picker>
+				</view>
+				<view class="gf-field"><text class="gf-label">消息类型</text><input class="gf-input" v-model="form.msg_type" placeholder="如 text / image" placeholder-class="ph" /></view>
+				<view class="gf-field"><text class="gf-label">意图/来源</text><input class="gf-input" v-model="form.intent" placeholder="如 admin-send% / coze%" placeholder-class="ph" /></view>
+				<view class="gf-field"><text class="gf-label">客服账号</text><input class="gf-input" v-model="form.open_kfid" placeholder="open_kfid，__empty__ 查未识别" placeholder-class="ph" /></view>
+				<view class="gf-field"><text class="gf-label">操作人</text><input class="gf-input" v-model="form.admin_name" placeholder="后台登录账号" placeholder-class="ph" /></view>
+				<view class="gf-field"><text class="gf-label">开始时间</text><input class="gf-input" v-model="form.start_time" placeholder="YYYY-MM-DD HH:mm:ss" placeholder-class="ph" /></view>
+				<view class="gf-field"><text class="gf-label">结束时间</text><input class="gf-input" v-model="form.end_time" placeholder="YYYY-MM-DD HH:mm:ss" placeholder-class="ph" /></view>
+			</view>
+		</view>
+
+		<scroll-view scroll-y class="gf-scroll">
+			<view class="gf-pad">
+				<view v-for="w in warnings" :key="w" class="gf-notice"><text class="gf-notice-main">{{ w }}</text></view>
+				<view v-if="loadError" class="gf-notice red">
+					<text class="gf-notice-main">列表加载失败：{{ loadError }}</text>
+					<text class="retry-link" @click="fetchData">重试</text>
+				</view>
+
+				<view v-if="loading && !items.length" class="gf-state"><text class="gf-state-text">加载中…</text></view>
+				<view v-else-if="!items.length && !loadError" class="gf-state">
+					<text class="gf-state-ico">🔍</text>
+					<text class="gf-state-text">没有符合条件的消息</text>
+					<view class="gf-btn gf-btn-ghost" @click="reset">清空筛选条件</view>
+				</view>
+				<view v-else>
+					<!-- 排序条 -->
+					<view class="sort-bar">
+						<text class="sort-label">排序</text>
+						<view class="sort-btn" :class="{ on: sort_by === 'created_at' }" @click="sortBy('created_at')">消息时间</view>
+						<view class="sort-btn" :class="{ on: sort_by === 'id' }" @click="sortBy('id')">消息 ID</view>
+						<view class="sort-btn" @click="toggleOrder">{{ sort_order === 'desc' ? '降序 ↓' : '升序 ↑' }}</view>
+					</view>
+					<view v-for="it in items" :key="it.id" class="gf-card msg-card" :class="{ highlight: highlightId === it.id }" @click="openDetail(it)">
+						<view class="msg-top">
+							<text class="msg-id">#{{ it.id }}</text>
+							<text class="gf-tag" :class="it.direction == 1 ? 'gf-tag-gold' : 'gf-tag-green'">{{ directionLabel(it.direction) }}</text>
+							<text v-if="it.recalled == 1" class="gf-tag gf-tag-red">已撤回</text>
+							<text class="msg-time">{{ it.created_at }}</text>
+						</view>
+						<text class="msg-visitor">{{ it.nickname || shortId(it.external_userid) || '未知访客' }}</text>
+						<text class="msg-preview">{{ it.preview || '-' }}</text>
+						<view class="msg-foot">
+							<text v-if="it.msg_type" class="gf-tag gf-tag-gray">{{ it.msg_type }}</text>
+							<text v-if="it.intent" class="gf-tag gf-tag-ink">{{ it.intent }}</text>
+							<text v-if="it.open_kfid_label" class="gf-tag gf-tag-gray">{{ it.open_kfid_label }}</text>
+							<text v-if="it.admin_name" class="msg-admin">{{ it.admin_name }}</text>
+						</view>
+					</view>
+					<!-- 分页 -->
+					<view class="pager">
+						<view class="pager-btn" :class="{ disabled: page <= 1 }" @click="changePage(page - 1)">上一页</view>
+						<text class="pager-text">{{ page }} / {{ totalPages }}</text>
+						<view class="pager-btn" :class="{ disabled: page * pageSize >= total }" @click="changePage(page + 1)">下一页</view>
+					</view>
+					<!-- 全量操作 -->
+					<view class="bulk-bar">
+						<view class="gf-btn gf-btn-ghost" @click="exportJsonl">导出对话</view>
+						<view class="gf-btn gf-btn-primary" @click="handleAnalysis">整体分析</view>
+					</view>
+				</view>
+			</view>
+		</scroll-view>
+
+		<!-- 详情弹层 -->
+		<view v-if="detailVisible" class="gf-mask" @click="detailVisible = false">
+			<view class="gf-sheet sheet-wide" @click.stop>
+				<view class="gf-sheet-hd"><text>消息详情</text><text class="gf-sheet-x" @click="detailVisible = false">✕</text></view>
+				<scroll-view scroll-y class="gf-sheet-bd">
+					<view v-for="row in detailRows" :key="row.label" class="detail-row">
+						<text class="detail-label">{{ row.label }}</text>
+						<text class="detail-value">{{ row.value || '-' }}</text>
+					</view>
+					<view class="detail-block">
+						<text class="gf-label">消息原文</text>
+						<text class="detail-content">{{ current.content || '（无正文）' }}</text>
+					</view>
+				</scroll-view>
+				<view class="gf-sheet-ft detail-ft">
+					<view class="gf-btn gf-btn-ghost" @click="copyText(current.content)">复制原文</view>
+					<view class="gf-btn gf-btn-ghost" @click="locateMessage(current)">定位</view>
+					<view class="gf-btn gf-btn-primary" @click="filterByVisitor(current)">按此访客筛选</view>
+				</view>
+			</view>
+		</view>
+
+		<!-- 整体分析弹层 -->
+		<view v-if="analysisVisible" class="gf-mask" @click="analysisVisible = false">
+			<view class="gf-sheet sheet-wide" @click.stop>
+				<view class="gf-sheet-hd"><text>整体分析</text><text class="gf-sheet-x" @click="analysisVisible = false">✕</text></view>
+				<scroll-view scroll-y class="gf-sheet-bd">
+					<view class="analysis-meta">
+						<text class="gf-tag gf-tag-gold">{{ analysisGroups.length }} 位用户</text>
+						<text class="gf-tag gf-tag-green">{{ analysisMessageCount }} 条消息</text>
+						<view class="gf-btn gf-btn-ghost tiny-btn" @click="copyText(analysisRawJson)">复制 JSON</view>
+						<view class="gf-btn gf-btn-primary tiny-btn" :class="{ disabled: aiAnalyzing || !analysisGroups.length }" @click="handleAiAnalysis">
+							{{ aiAnalyzing ? '分析中…' : 'AI 分析' }}
+						</view>
+					</view>
+					<view v-for="w in analysisWarnings" :key="w" class="gf-notice"><text class="gf-notice-main">{{ w }}</text></view>
+					<view v-if="aiAnalyzing" class="gf-state"><text class="gf-state-text">AI 分析中，工作流通常需要 10~60 秒，请勿关闭…</text></view>
+					<view v-if="aiError" class="gf-notice red"><text class="gf-notice-main">{{ aiError }}</text></view>
+					<view v-if="aiResult" class="ai-result">
+						<view class="ai-result-hd">
+							<text class="gf-label">AI 分析结果</text>
+							<text class="ai-meta">{{ aiMeta }}</text>
+							<view class="gf-btn gf-btn-ghost tiny-btn" @click="copyText(aiResult)">复制结果</view>
+						</view>
+						<text class="ai-content">{{ aiResult }}</text>
+						<text v-if="aiDebugUrl" class="ai-debug" @click="copyText(aiDebugUrl)">调试页：{{ aiDebugUrl }}（点击复制）</text>
+					</view>
+					<view v-if="!analysisGroups.length" class="gf-state"><text class="gf-state-text">当前筛选条件下没有对话数据</text></view>
+					<view v-for="g in analysisGroups" :key="g.name" class="analysis-group">
+						<text class="group-title">{{ g.name }}（{{ g.rounds.length }} 轮对话）</text>
+						<view v-for="(r, ix) in g.rounds" :key="ix" class="round">
+							<view v-if="r.user" class="bubble left"><text>{{ r.user }}</text></view>
+							<view v-if="r.assitant" class="bubble right"><text>{{ r.assitant }}</text></view>
+						</view>
+					</view>
+				</scroll-view>
+			</view>
+		</view>
+	</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import { getMessageList, getMessageAnalysis, analyzeMessagesAI } from '@/api/wxkf'
+	import { backToEntry } from '@/utils/auth'
+
+	function emptyForm() {
+		return {
+			visitor: '', keyword: '', direction: 0, msg_type: '', intent: '',
+			open_kfid: '', admin_name: '', start_time: '', end_time: '', recalled: -1
+		}
+	}
+	function pad(n) { return String(n).padStart(2, '0') }
+	function fmtTime(d) {
+		return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
+			' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds())
+	}
+	function parseTime(s) {
+		if (!s) return null
+		const d = new Date(String(s).replace(/-/g, '/'))
+		return isNaN(d.getTime()) ? null : d
+	}
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+import { useShare } from '@/composables/useShare'
+const { copyCurrentPageUrl } = useShare({ registerHooks: true })
+
+const form = ref(emptyForm())
+
+const moreFilter = ref(false)
+
+const directionLabels = ref(['全部', '访客发来', '系统/AI 回复'])
+
+const recalledLabels = ref(['全部', '未撤回', '已撤回'])
+
+const items = ref([])
+
+const total = ref(0)
+
+const page = ref(1)
+
+const pageSize = ref(20)
+
+const sort_by = ref('created_at')
+
+const sort_order = ref('desc')
+
+const loading = ref(false)
+
+const loadError = ref('')
+
+const warnings = ref([])
+
+const highlightId = ref(0)
+
+const detailVisible = ref(false)
+
+const current = ref({})
+
+const analysisVisible = ref(false)
+
+const analysisGroups = ref([])
+
+const analysisMessageCount = ref(0)
+
+const analysisRawJson = ref('')
+
+const analysisWarnings = ref([])
+
+const aiAnalyzing = ref(false)
+
+const aiResult = ref('')
+
+const aiMeta = ref('')
+
+const aiError = ref('')
+
+const aiDebugUrl = ref('')
+
+const totalPages = computed(() => { return Math.max(1, Math.ceil(total.value / pageSize.value)) })
+
+const directionIndex = computed(() => { return Number(form.value.direction) || 0 })
+
+const recalledIndex = computed(() => { return Number(form.value.recalled) === 1 ? 2 : Number(form.value.recalled) === 0 ? 1 : 0 })
+
+const detailRows = computed(() => {
+				const c = current.value || {}
+				return [
+					{ label: '消息 ID', value: c.id },
+					{ label: '消息时间', value: c.created_at },
+					{ label: '方向', value: directionLabel(c.direction) },
+					{ label: '访客', value: (c.nickname || '未知访客') + ' / ' + (c.external_userid || '-') },
+					{ label: 'union_id', value: c.union_id },
+					{ label: '客服账号', value: (c.open_kfid_label || '-') + ' / ' + (c.open_kfid || '-') },
+					{ label: '消息类型', value: c.msg_type },
+					{ label: '意图/来源', value: c.intent },
+					{ label: '操作人', value: (c.admin_name || '-') + (c.admin_id ? ' (ID ' + c.admin_id + ')' : '') },
+					{ label: '撤回状态', value: c.recalled == 1 ? '已撤回' : '未撤回' },
+					{ label: 'msgid', value: c.msgid },
+					{ label: 'reply_to_id', value: c.reply_to_id || 0 },
+					{ label: 'trace_id', value: c.trace_id },
+					{ label: 'media_path', value: c.media_path }
+				]
+			})
+
+function goBack() { backToEntry() }
+
+function copyText(text) {
+				if (!text) return
+				uni.setClipboardData({
+					data: String(text),
+					success: () => uni.showToast({ title: '已复制', icon: 'none' }),
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
+				})
+			}
+
+function shortId(id) {
+				const s = String(id || '')
+				return s.length > 18 ? s.slice(0, 10) + '…' + s.slice(-6) : s
+			}
+
+function directionLabel(d) { return Number(d) === 1 ? '访客发来' : Number(d) === 2 ? '系统/AI 回复' : '未知(' + d + ')' }
+
+function onDirectionPick(e) { form.value.direction = Number(e.detail.value) }
+
+function onRecalledPick(e) { form.value.recalled = [ -1, 0, 1 ][Number(e.detail.value)] }
+
+function filterParams() {
+				const f = form.value
+				const p = {
+					visitor: (f.visitor || '').trim() || undefined,
+					keyword: (f.keyword || '').trim() || undefined,
+					direction: Number(f.direction) || 0,
+					msg_type: (f.msg_type || '').trim() || undefined,
+					intent: (f.intent || '').trim() || undefined,
+					open_kfid: (f.open_kfid || '').trim() || undefined,
+					admin_name: (f.admin_name || '').trim() || undefined,
+					start_time: (f.start_time || '').trim() || undefined,
+					end_time: (f.end_time || '').trim() || undefined,
+					recalled: Number(f.recalled)
+				}
+				return p
+			}
+
+function validateRange() {
+				const f = form.value
+				const re = /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?$/
+				for (const k of ['start_time', 'end_time']) {
+					const v = (f[k] || '').trim()
+					if (v && !re.test(v)) {
+						uni.showToast({ title: k === 'start_time' ? '开始时间格式不正确' : '结束时间格式不正确', icon: 'none' })
+						return false
+					}
+				}
+				if (f.start_time && f.end_time) {
+					const a = parseTime(f.start_time), b = parseTime(f.end_time)
+					if (a && b && a.getTime() > b.getTime()) {
+						uni.showToast({ title: '开始时间不能晚于结束时间', icon: 'none' })
+						return false
+					}
+				}
+				return true
+			}
+
+async function fetchData() {
+				if (!validateRange()) return
+				loading.value = true
+				loadError.value = ''
+				try {
+					const d = await getMessageList(Object.assign({}, filterParams(), {
+						page: page.value, pageSize: pageSize.value,
+						sort_by: sort_by.value, sort_order: sort_order.value,
+						with_options: 1
+					}))
+					items.value = (d && d.items) || []
+					total.value = Number(d && d.total) || 0
+					warnings.value = (d && d.warnings) || []
+				} catch (e) {
+					items.value = []
+					total.value = 0
+					warnings.value = []
+					loadError.value = (e && e.message) || '接口请求失败'
+				} finally {
+					loading.value = false
+				}
+			}
+
+function handleSearch() { page.value = 1; highlightId.value = 0; fetchData() }
+
+function reset() {
+				form.value = emptyForm()
+				page.value = 1
+				sort_by.value = 'created_at'
+				sort_order.value = 'desc'
+				highlightId.value = 0
+				fetchData()
+			}
+
+function sortBy(field) {
+				if (sort_by.value === field) { sort_order.value = sort_order.value === 'desc' ? 'asc' : 'desc' }
+				else { sort_by.value = field; sort_order.value = 'desc' }
+				page.value = 1
+				fetchData()
+			}
+
+function toggleOrder() {
+				sort_order.value = sort_order.value === 'desc' ? 'asc' : 'desc'
+				page.value = 1
+				fetchData()
+			}
+
+function changePage(p) {
+				const max = Math.max(1, Math.ceil(total.value / pageSize.value))
+				if (p < 1 || p > max || p === page.value) return
+				page.value = p
+				fetchData()
+			}
+
+function openDetail(it) { current.value = it; detailVisible.value = true }
+
+function filterByVisitor(it) {
+				const ext = it && it.external_userid
+				if (!ext) { uni.showToast({ title: '该消息没有 external_userid，无法按访客筛选', icon: 'none' }); return }
+				form.value.visitor = ext
+				detailVisible.value = false
+				page.value = 1
+				highlightId.value = 0
+				fetchData()
+				uni.showToast({ title: '已按该访客筛选', icon: 'none' })
+			}
+
+function locateMessage(it) {
+				const t = parseTime(it && it.created_at)
+				if (!t) { filterByVisitor(it); return }
+				const start = new Date(t.getTime() - 5 * 60 * 1000)
+				const end = new Date(t.getTime() + 5 * 60 * 1000)
+				form.value.start_time = fmtTime(start)
+				form.value.end_time = fmtTime(end)
+				form.value.visitor = (it && it.external_userid) || ''
+				highlightId.value = it.id
+				page.value = 1
+				detailVisible.value = false
+				fetchData()
+				uni.showToast({ title: '已按访客 + 时间范围定位', icon: 'none' })
+			}
+
+async function handleAnalysis() {
+				if (!validateRange()) return
+				try {
+					const d = await getMessageAnalysis(filterParams())
+					const convs = (d && d.conversations) || []
+					analysisGroups.value = convs.map((obj) => {
+						const name = Object.keys(obj || {})[0] || '未知访客'
+						return { name, rounds: obj[name] || [] }
+					})
+					analysisMessageCount.value = Number(d && d.message_count) || 0
+					analysisWarnings.value = (d && d.warnings) || []
+					analysisRawJson.value = JSON.stringify(convs, null, 2)
+					aiResult.value = ''
+					aiError.value = ''
+					analysisVisible.value = true
+					if (!analysisGroups.value.length) uni.showToast({ title: '当前筛选条件下没有对话数据', icon: 'none' })
+				} catch (e) {
+					uni.showToast({ title: '整体分析失败：' + ((e && e.message) || '未知错误'), icon: 'none' })
+				}
+			}
+
+async function handleAiAnalysis() {
+				if (aiAnalyzing.value || !analysisGroups.value.length) return
+				aiAnalyzing.value = true
+				aiResult.value = ''
+				aiError.value = ''
+				aiDebugUrl.value = ''
+				try {
+					const d = await analyzeMessagesAI(filterParams())
+					aiResult.value = String((d && d.analysis) || '')
+					aiDebugUrl.value = (d && d.debug_url) || ''
+					const meta = ((d && d.round_count) || 0) + ' 轮对话 / ' + ((d && d.message_count) || 0) + ' 条消息'
+					aiMeta.value = meta + (d && d.truncated ? '（已截取最近轮次）' : '')
+					if (!aiResult.value) aiError.value = 'AI 分析执行完毕但未返回有效内容，请检查工作流结束节点 output 配置'
+				} catch (e) {
+					aiError.value = 'AI 分析失败：' + ((e && e.message) || '未知错误')
+				} finally {
+					aiAnalyzing.value = false
+				}
+			}
+
+async function exportJsonl() {
+				try {
+					const first = await getMessageList(Object.assign({}, filterParams(), {
+						page: 1, pageSize: 100, sort_by: sort_by.value, sort_order: sort_order.value
+					}))
+					const total = Number(first && first.total) || 0
+					let items = (first && first.items) || []
+					for (let p = 2; p <= Math.ceil(total / 100); p++) {
+						const d = await getMessageList(Object.assign({}, filterParams(), {
+							page: p, pageSize: 100, sort_by: sort_by.value, sort_order: sort_order.value
+						}))
+						items = items.concat((d && d.items) || [])
+					}
+					if (!items.length) { uni.showToast({ title: '没有可导出的数据，请先调整筛选条件', icon: 'none' }); return }
+
+					const byId = {}
+					items.forEach((it) => { byId[it.id] = it })
+					const repliesByParent = {}
+					items.forEach((it) => {
+						const pid = Number(it.reply_to_id) || 0
+						if (pid && byId[pid] && Number(byId[pid].direction) === 1) {
+							if (!repliesByParent[pid]) repliesByParent[pid] = []
+							repliesByParent[pid].push(it)
+						}
+					})
+					const lines = []
+					items.forEach((it) => {
+						if (Number(it.direction) !== 1) return
+						const replies = repliesByParent[it.id] || []
+						const user = String(it.content || '').trim()
+						if (replies.length) {
+							replies.forEach((r) => lines.push(JSON.stringify({
+								user,
+								assistant: String(r.content || '').trim(),
+								time: r.created_at || it.created_at || ''
+							})))
+						} else {
+							lines.push(JSON.stringify({ user, assistant: '', time: it.created_at || '' }))
+						}
+					})
+					items.forEach((it) => {
+						const pid = Number(it.reply_to_id) || 0
+						if (Number(it.direction) !== 1 && (!pid || !byId[pid])) {
+							lines.push(JSON.stringify({
+								user: '', assistant: String(it.content || '').trim(), time: it.created_at || ''
+							}))
+						}
+					})
+					const text = lines.join('\n')
+					uni.setClipboardData({
+						data: text,
+						success: () => uni.showToast({ title: '已复制 ' + items.length + ' 条对话到剪贴板', icon: 'none' }),
+						fail: (err) => {
+							uni.showToast({
+								title: "" + err.errMsg,
+								icon: "none"
+							})
+						}
+					})
+				} catch (e) {
+					uni.showToast({ title: '导出失败：' + ((e && e.message) || '未知错误'), icon: 'none' })
+				}
+			}
+
+onLoad(() => { fetchData() })
+</script>
+
+<style lang="scss" scoped>
+	@import '../../styles/guofeng-vars.scss';
+
+	.page { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+	.topbar-holder { width: 32px; }
+	.ph { color: $gf-ink-3; }
+	.search-btn { padding: 0 11px; height: 36px; line-height: 36px; font-size: 11.5px; }
+	.small-btn { padding: 0 10px; height: 30px; line-height: 30px; font-size: 10.5px; }
+	.disabled { opacity: 0.45; }
+	.total-text { flex: 1; text-align: right; font-size: 10.5px; color: $gf-ink-3; }
+
+	.filter-box { flex-shrink: 0; padding: 8px 12px; border-bottom: 0.5px solid $gf-line-soft; background: $gf-card; }
+	.filter-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+	.filter-row .gf-input { flex: 1; min-width: 0; height: 36px; padding: 0 8px; font-size: 11.5px; }
+	.filter-more .gf-field { padding: 4px 0; }
+	.filter-more .gf-input { height: 32px; padding: 0 8px; font-size: 11px; }
+	.picker-val { line-height: 31px; }
+
+	.sort-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+	.sort-label { font-size: 10.5px; color: $gf-ink-3; }
+	.sort-btn { padding: 4px 8px; font-size: 10px; color: $gf-ink-2; border: 0.5px solid $gf-line; border-radius: 4px; }
+	.sort-btn.on { color: #fdf6e6; background: $gf-cinnabar; border-color: $gf-gold; }
+	.msg-card { margin-bottom: 7px; padding: 9px 10px; }
+	.msg-card.highlight { border-color: $gf-cinnabar; box-shadow: 0 0 0 1.5px rgba(178, 58, 46, 0.2); }
+	.msg-top { display: flex; align-items: center; gap: 5px; }
+	.msg-id { font-size: 11px; font-weight: 700; color: $gf-cinnabar; }
+	.msg-time { margin-left: auto; font-size: 9.5px; color: $gf-ink-3; }
+	.msg-visitor { display: block; margin-top: 5px; font-size: 12px; color: $gf-ink; }
+	.msg-preview { display: block; margin-top: 4px; font-size: 11px; line-height: 1.6; color: $gf-ink-2; word-break: break-all; }
+	.msg-foot { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; align-items: center; }
+	.msg-admin { margin-left: auto; font-size: 9.5px; color: $gf-ink-3; }
+
+	.pager { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 0; }
+	.pager-btn { padding: 6px 12px; font-size: 11px; color: $gf-cinnabar; border: 0.5px solid $gf-line; border-radius: 4px; }
+	.pager-text { font-size: 11px; color: $gf-ink-2; }
+	.bulk-bar { display: flex; gap: 8px; padding-bottom: 12px; }
+	.bulk-bar .gf-btn { flex: 1; height: 36px; line-height: 36px; font-size: 11.5px; }
+	.retry-link { color: $gf-cinnabar; font-size: 10.5px; text-decoration: underline; }
+
+	.sheet-wide { width: calc(100% - 20px); max-height: 82vh; }	/* .gf-sheet-bd max-height 由 a11y.scss 全局兜底 */
+	.detail-row { display: flex; gap: 8px; padding: 6px 0; border-bottom: 0.5px solid $gf-line-soft; }
+	.detail-label { flex-shrink: 0; width: 85px; font-size: 10.5px; color: $gf-ink-3; }
+	.detail-value { flex: 1; font-size: 11px; color: $gf-ink; word-break: break-all; }
+	.detail-block { margin-top: 10px; }
+	.detail-content { display: block; margin-top: 5px; padding: 8px; font-size: 12px; line-height: 1.7; color: $gf-ink; white-space: pre-wrap; word-break: break-all; background: rgba(58, 74, 82, 0.05); border-radius: 4px; }
+	.detail-ft { flex-wrap: wrap; }
+	.detail-ft .gf-btn { flex: 1; min-width: 85px; padding: 0 6px; font-size: 10.5px; }
+
+	.analysis-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+	.tiny-btn { padding: 0 9px; height: 28px; line-height: 28px; font-size: 10px; }
+	.analysis-group { margin-bottom: 12px; }
+	.group-title { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: $gf-ink; }
+	.round { display: flex; flex-direction: column; gap: 4px; margin-bottom: 7px; }
+	.bubble { max-width: 86%; padding: 7px 9px; font-size: 11.5px; line-height: 1.6; border-radius: 5px; white-space: pre-wrap; word-break: break-all; }
+	.bubble.left { align-self: flex-start; background: rgba(58, 74, 82, 0.07); color: $gf-ink; }
+	.bubble.right { align-self: flex-end; background: rgba(178, 58, 46, 0.09); color: $gf-ink; }
+	.ai-result { margin: 8px 0; padding: 8px; border: 0.5px solid $gf-line; border-radius: 5px; }
+	.ai-result-hd { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 6px; }
+	.ai-meta { flex: 1; font-size: 9.5px; color: $gf-ink-3; }
+	.ai-content { display: block; font-size: 11.5px; line-height: 1.7; color: $gf-ink; white-space: pre-wrap; word-break: break-all; }
+	.ai-debug { display: block; margin-top: 6px; font-size: 9.5px; color: $gf-indigo; word-break: break-all; }
+</style>

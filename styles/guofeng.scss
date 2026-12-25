@@ -21,10 +21,10 @@
 	display: flex;
 	align-items: center;
 	/* 小程序胶囊避让：根节点注入 --gf-capsule-safe，其余端用状态栏 + 导航栏兜底 */
-	padding: 22rpx 28rpx 18rpx;
+	padding: 11px 14px 9px;
 	padding-top: var(--gf-capsule-safe, calc(52px + env(safe-area-inset-top)));
 	position: relative;
-	border-bottom: 1rpx solid $gf-line-soft;
+	border-bottom: 0.5px solid $gf-line-soft;
 	flex-shrink: 0;
 }
 
@@ -32,22 +32,22 @@
 	/* 回纹压边 */
 	content: '';
 	position: absolute;
-	left: 28rpx;
-	right: 28rpx;
-	bottom: -1rpx;
-	height: 3rpx;
-	background-image: repeating-linear-gradient(90deg, $gf-gold 0 12rpx, transparent 12rpx 24rpx);
+	left: 14px;
+	right: 14px;
+	bottom: -0.5px;
+	height: 1.5px;
+	background-image: repeating-linear-gradient(90deg, $gf-gold 0 6px, transparent 6px 12px);
 	opacity: 0.55;
 }
 
 .gf-back {
-	width: 64rpx;
-	height: 64rpx;
-	line-height: 58rpx;
+	width: 32px;
+	height: 32px;
+	line-height: 29px;
 	text-align: center;
-	font-size: 40rpx;
+	font-size: 20px;
 	color: $gf-ink;
-	border: 1rpx solid $gf-line;
+	border: 0.5px solid $gf-line;
 	border-radius: 50%;
 	background: rgba(255, 253, 247, 0.8);
 	flex-shrink: 0;
@@ -59,34 +59,34 @@
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	padding: 0 8rpx;
+	padding: 0 4px;
 }
 
 .gf-title {
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', 'Songti SC', serif;
-	font-size: 40rpx;
+	font-size: 20px;
 	font-weight: 700;
 	color: $gf-ink;
-	letter-spacing: 6rpx;
+	letter-spacing: 3px;
 	line-height: 1.2;
 }
 
 .gf-subtitle {
-	margin-top: 4rpx;
-	font-size: 19rpx;
+	margin-top: 2px;
+	font-size: 9.5px;
 	color: $gf-ink-3;
-	letter-spacing: 2rpx;
+	letter-spacing: 1px;
 }
 
 /* ---------- 卡片 ---------- */
 .gf-card {
 	position: relative;
 	background: $gf-card;
-	border: 1rpx solid $gf-line;
-	border-radius: 18rpx;
-	padding: 24rpx 24rpx 22rpx;
-	margin: 0 0 22rpx;
-	box-shadow: 0 6rpx 18rpx rgba(26, 24, 21, 0.05);
+	border: 0.5px solid $gf-line;
+	border-radius: 9px;
+	padding: 12px 12px 11px;
+	margin: 0 0 11px;
+	box-shadow: 0 3px 9px rgba(26, 24, 21, 0.05);
 	overflow: hidden;
 }
 
@@ -96,7 +96,7 @@
 	position: absolute;
 	left: 0;
 	top: 0;
-	width: 8rpx;
+	width: 4px;
 	height: 100%;
 	background: linear-gradient(180deg, $gf-gold 0%, rgba(201, 162, 75, 0.15) 100%);
 }
@@ -106,16 +106,16 @@
 	align-items: baseline;
 	justify-content: space-between;
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 30rpx;
+	font-size: 15px;
 	font-weight: 700;
 	color: $gf-ink;
-	letter-spacing: 2rpx;
-	margin-bottom: 16rpx;
+	letter-spacing: 1px;
+	margin-bottom: 8px;
 }
 
 .gf-card-title-sub {
 	font-family: inherit;
-	font-size: 19rpx;
+	font-size: 9.5px;
 	font-weight: 400;
 	color: $gf-ink-3;
 	letter-spacing: 0;
@@ -126,14 +126,14 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	min-width: 40rpx;
-	height: 40rpx;
-	padding: 0 6rpx;
-	border: 2rpx solid $gf-cinnabar;
-	border-radius: 6rpx;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 3px;
+	border: 1px solid $gf-cinnabar;
+	border-radius: 3px;
 	color: $gf-cinnabar;
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 20rpx;
+	font-size: 10px;
 	font-weight: 700;
 	line-height: 1;
 	background: rgba(178, 58, 46, 0.06);
@@ -144,36 +144,36 @@
 .gf-tag {
 	display: inline-flex;
 	align-items: center;
-	height: 38rpx;
-	padding: 0 14rpx;
-	border-radius: 6rpx;
-	font-size: 20rpx;
+	height: 19px;
+	padding: 0 7px;
+	border-radius: 3px;
+	font-size: 10px;
 	line-height: 1;
-	letter-spacing: 1rpx;
+	letter-spacing: 0.5px;
 }
 
 .gf-tag-gold {
 	color: #8a6a1f;
 	background: rgba(201, 162, 75, 0.16);
-	border: 1rpx solid rgba(201, 162, 75, 0.45);
+	border: 0.5px solid rgba(201, 162, 75, 0.45);
 }
 
 .gf-tag-red {
 	color: $gf-cinnabar;
 	background: rgba(178, 58, 46, 0.1);
-	border: 1rpx solid rgba(178, 58, 46, 0.35);
+	border: 0.5px solid rgba(178, 58, 46, 0.35);
 }
 
 .gf-tag-ink {
 	color: $gf-indigo;
 	background: rgba(58, 74, 82, 0.08);
-	border: 1rpx solid rgba(58, 74, 82, 0.25);
+	border: 0.5px solid rgba(58, 74, 82, 0.25);
 }
 
 .gf-tag-gray {
 	color: $gf-ink-3;
 	background: rgba(140, 130, 116, 0.1);
-	border: 1rpx solid rgba(140, 130, 116, 0.3);
+	border: 0.5px solid rgba(140, 130, 116, 0.3);
 }
 
 /* ---------- 按钮 ---------- */
@@ -181,15 +181,15 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	height: 88rpx;
-	border-radius: 12rpx;
+	height: 44px;
+	border-radius: 6px;
 	background: linear-gradient(180deg, #c0463a 0%, $gf-cinnabar 100%);
 	color: #fdf6e6;
-	font-size: 31rpx;
+	font-size: 15.5px;
 	font-weight: 700;
-	letter-spacing: 4rpx;
-	border: 1rpx solid $gf-gold;
-	box-shadow: 0 8rpx 20rpx rgba(178, 58, 46, 0.24);
+	letter-spacing: 2px;
+	border: 0.5px solid $gf-gold;
+	box-shadow: 0 4px 10px rgba(178, 58, 46, 0.24);
 }
 
 .gf-btn-main.disabled {
@@ -203,12 +203,12 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	height: 60rpx;
-	padding: 0 22rpx;
-	border-radius: 8rpx;
-	border: 1rpx solid $gf-line;
+	height: 30px;
+	padding: 0 11px;
+	border-radius: 4px;
+	border: 0.5px solid $gf-line;
 	color: $gf-ink-2;
-	font-size: 23rpx;
+	font-size: 11.5px;
 	background: rgba(255, 253, 247, 0.9);
 }
 
@@ -218,25 +218,25 @@
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	padding: 90rpx 30rpx;
+	padding: 45px 15px;
 	color: $gf-ink-3;
 }
 
 .gf-state-text {
-	font-size: 25rpx;
+	font-size: 12.5px;
 	color: $gf-ink-3;
-	letter-spacing: 1rpx;
+	letter-spacing: 0.5px;
 }
 
 .gf-state.small {
-	padding: 40rpx 20rpx;
+	padding: 20px 10px;
 }
 
 .gf-state-ico {
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 64rpx;
+	font-size: 32px;
 	color: rgba(201, 162, 75, 0.55);
-	margin-bottom: 12rpx;
+	margin-bottom: 6px;
 }
 
 /* ---------- 底部四 Tab ---------- */
@@ -245,13 +245,13 @@
 	align-items: center;
 	justify-content: space-around;
 	/* 底部预留 Home 指示条 */
-	height: 112rpx;
-	height: calc(112rpx + env(safe-area-inset-bottom));
+	height: 56px;
+	height: calc(56px + env(safe-area-inset-bottom));
 	padding-bottom: env(safe-area-inset-bottom);
-	padding: 8rpx 12rpx 0;
+	padding: 4px 6px 0;
 	background: rgba(255, 253, 247, 0.96);
-	border-top: 1rpx solid $gf-line;
-	box-shadow: 0 -6rpx 18rpx rgba(26, 24, 21, 0.05);
+	border-top: 0.5px solid $gf-line;
+	box-shadow: 0 -3px 9px rgba(26, 24, 21, 0.05);
 	flex-shrink: 0;
 }
 
@@ -261,27 +261,27 @@
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 6rpx;
+	gap: 3px;
 }
 
 .gf-tab-seal {
-	width: 46rpx;
-	height: 46rpx;
-	line-height: 42rpx;
+	width: 23px;
+	height: 23px;
+	line-height: 21px;
 	text-align: center;
-	border: 1rpx solid $gf-line;
-	border-radius: 6rpx;
+	border: 0.5px solid $gf-line;
+	border-radius: 3px;
 	color: $gf-ink-3;
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 24rpx;
+	font-size: 12px;
 	font-weight: 700;
 	background: rgba(201, 162, 75, 0.06);
 }
 
 .gf-tab-txt {
-	font-size: 20rpx;
+	font-size: 10px;
 	color: $gf-ink-3;
-	letter-spacing: 2rpx;
+	letter-spacing: 1px;
 }
 
 .gf-tab.on .gf-tab-seal {
@@ -306,10 +306,10 @@
 	overflow: hidden;
 }
 .gf-pad {
-	padding: 20rpx 28rpx 40rpx;
+	padding: 10px 14px 20px;
 }
 .gf-pad-b {
-	padding-bottom: 40rpx;
+	padding-bottom: 20px;
 }
 .gf-safe-b {
 	padding-bottom: env(safe-area-inset-bottom);
@@ -318,7 +318,7 @@
 /* ---------- 首页头图 ---------- */
 .gf-hero {
 	position: relative;
-	padding: var(--gf-capsule-safe, calc(52px + env(safe-area-inset-top))) 28rpx 110rpx;
+	padding: var(--gf-capsule-safe, calc(52px + env(safe-area-inset-top))) 14px 55px;
 	background: linear-gradient(158deg, #26241f 0%, #3a4a52 58%, #4c5c63 100%);
 	color: #fdf6e6;
 	overflow: hidden;
@@ -327,56 +327,56 @@
 .gf-hero::after {
 	content: '';
 	position: absolute;
-	right: -90rpx;
-	top: -70rpx;
-	width: 320rpx;
-	height: 320rpx;
+	right: -45px;
+	top: -35px;
+	width: 160px;
+	height: 160px;
 	border-radius: 50%;
 	background: radial-gradient(circle, rgba(232, 199, 122, 0.28) 0%, rgba(232, 199, 122, 0) 70%);
 }
 .gf-hero-hi {
 	display: flex;
 	align-items: center;
-	gap: 18rpx;
+	gap: 9px;
 	position: relative;
 	z-index: 1;
 }
 .gf-hero-av {
-	width: 84rpx;
-	height: 84rpx;
+	width: 42px;
+	height: 42px;
 	border-radius: 50%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 36rpx;
+	font-size: 18px;
 	font-weight: 700;
 	color: #fdf6e6;
 	background: rgba(253, 246, 230, 0.16);
-	border: 2rpx solid rgba(232, 199, 122, 0.6);
+	border: 1px solid rgba(232, 199, 122, 0.6);
 	flex-shrink: 0;
 }
 .gf-hero-name {
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 40rpx;
+	font-size: 20px;
 	font-weight: 700;
-	letter-spacing: 2rpx;
+	letter-spacing: 1px;
 }
 .gf-hero-tags {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 10rpx;
-	margin-top: 8rpx;
+	gap: 5px;
+	margin-top: 4px;
 }
 .gf-hero-tag {
-	height: 36rpx;
-	line-height: 34rpx;
-	padding: 0 12rpx;
-	border-radius: 4rpx;
-	font-size: 19rpx;
+	height: 18px;
+	line-height: 17px;
+	padding: 0 6px;
+	border-radius: 2px;
+	font-size: 9.5px;
 	color: #fdf6e6;
 	background: rgba(253, 246, 230, 0.16);
-	border: 1rpx solid rgba(253, 246, 230, 0.28);
+	border: 0.5px solid rgba(253, 246, 230, 0.28);
 }
 .gf-hero-tag.warn {
 	color: #f4d9a8;
@@ -385,45 +385,45 @@
 .gf-hero-bell {
 	position: relative;
 	margin-left: auto;
-	width: 72rpx;
-	height: 72rpx;
+	width: 36px;
+	height: 36px;
 	border-radius: 50%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 28rpx;
+	font-size: 14px;
 	background: rgba(253, 246, 230, 0.14);
-	border: 1rpx solid rgba(253, 246, 230, 0.3);
+	border: 0.5px solid rgba(253, 246, 230, 0.3);
 	flex-shrink: 0;
 }
 .gf-hero-bell i {
 	position: absolute;
-	top: 10rpx;
-	right: 12rpx;
-	width: 12rpx;
-	height: 12rpx;
+	top: 5px;
+	right: 6px;
+	width: 6px;
+	height: 6px;
 	border-radius: 50%;
 	background: #e2564a;
 }
 .gf-lift {
 	position: relative;
 	z-index: 2;
-	margin-top: -84rpx;
-	padding: 0 28rpx;
+	margin-top: -42px;
+	padding: 0 14px;
 }
 
 /* ---------- 主行动按钮（上播 / 下播 / 录数据） ---------- */
 .gf-action {
 	display: flex;
 	align-items: center;
-	gap: 22rpx;
+	gap: 11px;
 	width: 100%;
-	padding: 26rpx 24rpx;
-	border-radius: 20rpx;
+	padding: 13px 12px;
+	border-radius: 10px;
 	background: linear-gradient(135deg, #b23a2e 0%, #8f2d24 100%);
-	border: 1rpx solid $gf-gold;
-	box-shadow: 0 12rpx 28rpx rgba(178, 58, 46, 0.26);
+	border: 0.5px solid $gf-gold;
+	box-shadow: 0 6px 14px rgba(178, 58, 46, 0.26);
 	color: #fdf6e6;
 	position: relative;
 	overflow: hidden;
@@ -432,11 +432,11 @@
 .gf-action.ink {
 	background: linear-gradient(135deg, #3a4a52 0%, #2a363c 100%);
 	border-color: rgba(201, 162, 75, 0.55);
-	box-shadow: 0 12rpx 28rpx rgba(42, 54, 60, 0.28);
+	box-shadow: 0 6px 14px rgba(42, 54, 60, 0.28);
 }
 .gf-action.gold {
 	background: linear-gradient(135deg, #c9973c 0%, #a97b22 100%);
-	box-shadow: 0 12rpx 28rpx rgba(169, 123, 34, 0.28);
+	box-shadow: 0 6px 14px rgba(169, 123, 34, 0.28);
 }
 .gf-action.gray {
 	background: linear-gradient(135deg, #b9b0a1 0%, #a39a8b 100%);
@@ -445,15 +445,15 @@
 	color: #fffdf7;
 }
 .gf-action-ico {
-	width: 96rpx;
-	height: 96rpx;
-	border-radius: 18rpx;
+	width: 48px;
+	height: 48px;
+	border-radius: 9px;
 	background: rgba(253, 246, 230, 0.18);
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 40rpx;
+	font-size: 20px;
 	font-weight: 700;
 	flex-shrink: 0;
 }
@@ -462,22 +462,22 @@
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 6rpx;
+	gap: 3px;
 	z-index: 1;
 }
 .gf-action-t {
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 36rpx;
+	font-size: 18px;
 	font-weight: 700;
-	letter-spacing: 2rpx;
+	letter-spacing: 1px;
 }
 .gf-action-d {
-	font-size: 21rpx;
+	font-size: 10.5px;
 	opacity: 0.86;
 	line-height: 1.5;
 }
 .gf-action-go {
-	font-size: 30rpx;
+	font-size: 15px;
 	opacity: 0.8;
 	z-index: 1;
 }
@@ -486,37 +486,37 @@
 .gf-kpi-grid {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	gap: 14rpx;
+	gap: 7px;
 }
 .gf-kpi-grid.three {
 	grid-template-columns: repeat(3, 1fr);
 }
 .gf-kpi {
 	background: $gf-card;
-	border: 1rpx solid $gf-line-soft;
-	border-radius: 14rpx;
-	padding: 18rpx 18rpx 16rpx;
+	border: 0.5px solid $gf-line-soft;
+	border-radius: 7px;
+	padding: 9px 9px 8px;
 }
 .gf-kpi-l {
-	font-size: 21rpx;
+	font-size: 10.5px;
 	color: $gf-ink-3;
-	letter-spacing: 1rpx;
+	letter-spacing: 0.5px;
 }
 .gf-kpi-v {
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 40rpx;
+	font-size: 20px;
 	font-weight: 700;
 	color: $gf-ink;
 	line-height: 1.2;
-	margin-top: 4rpx;
+	margin-top: 2px;
 }
 .gf-kpi-v.small {
-	font-size: 30rpx;
+	font-size: 15px;
 }
 .gf-kpi-s {
-	font-size: 19rpx;
+	font-size: 9.5px;
 	color: $gf-ink-3;
-	margin-top: 4rpx;
+	margin-top: 2px;
 	line-height: 1.4;
 }
 
@@ -525,10 +525,10 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 16rpx;
-	padding: 16rpx 0;
-	border-bottom: 1rpx dashed $gf-line-soft;
-	font-size: 24rpx;
+	gap: 8px;
+	padding: 8px 0;
+	border-bottom: 0.5px dashed $gf-line-soft;
+	font-size: 12px;
 }
 .gf-row:last-child {
 	border-bottom: 0;
@@ -545,32 +545,32 @@
 }
 .gf-row-v.strong {
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 28rpx;
+	font-size: 14px;
 	font-weight: 700;
 }
 .gf-li {
 	display: flex;
 	align-items: center;
-	gap: 16rpx;
-	padding: 20rpx 0;
-	border-bottom: 1rpx solid $gf-line-soft;
+	gap: 8px;
+	padding: 10px 0;
+	border-bottom: 0.5px solid $gf-line-soft;
 }
 .gf-li:last-child {
 	border-bottom: 0;
 }
 .gf-li-ico {
-	width: 64rpx;
-	height: 64rpx;
-	border-radius: 12rpx;
+	width: 32px;
+	height: 32px;
+	border-radius: 6px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 26rpx;
+	font-size: 13px;
 	font-weight: 700;
 	color: #8a6a1f;
 	background: rgba(201, 162, 75, 0.14);
-	border: 1rpx solid rgba(201, 162, 75, 0.3);
+	border: 0.5px solid rgba(201, 162, 75, 0.3);
 	flex-shrink: 0;
 }
 .gf-li-ico.red {
@@ -588,27 +588,27 @@
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 4rpx;
+	gap: 2px;
 }
 .gf-li-t {
-	font-size: 26rpx;
+	font-size: 13px;
 	color: $gf-ink;
 	font-weight: 600;
 }
 .gf-li-d {
-	font-size: 21rpx;
+	font-size: 10.5px;
 	color: $gf-ink-3;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 .gf-li-go {
-	font-size: 30rpx;
+	font-size: 15px;
 	color: rgba(140, 130, 116, 0.65);
 	flex-shrink: 0;
 }
 .gf-li-right {
-	font-size: 21rpx;
+	font-size: 10.5px;
 	color: $gf-ink-3;
 	text-align: right;
 	flex-shrink: 0;
@@ -619,19 +619,19 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	height: 84rpx;
-	padding: 0 28rpx;
-	border-radius: 12rpx;
-	font-size: 27rpx;
+	height: 42px;
+	padding: 0 14px;
+	border-radius: 6px;
+	font-size: 13.5px;
 	font-weight: 700;
-	letter-spacing: 2rpx;
-	border: 1rpx solid transparent;
+	letter-spacing: 1px;
+	border: 0.5px solid transparent;
 }
 .gf-btn-primary {
 	background: linear-gradient(180deg, #c0463a 0%, $gf-cinnabar 100%);
 	color: #fdf6e6;
 	border-color: $gf-gold;
-	box-shadow: 0 8rpx 20rpx rgba(178, 58, 46, 0.22);
+	box-shadow: 0 4px 10px rgba(178, 58, 46, 0.22);
 }
 .gf-btn-ghost {
 	background: rgba(255, 253, 247, 0.92);
@@ -643,11 +643,11 @@
 	color: #fdf6e6;
 }
 .gf-btn-sm {
-	height: 58rpx;
-	padding: 0 22rpx;
-	font-size: 22rpx;
-	border-radius: 8rpx;
-	letter-spacing: 1rpx;
+	height: 29px;
+	padding: 0 11px;
+	font-size: 11px;
+	border-radius: 4px;
+	letter-spacing: 0.5px;
 	font-weight: 600;
 }
 .gf-btn-block {
@@ -664,11 +664,11 @@
 .gf-foot {
 	flex-shrink: 0;
 	display: flex;
-	gap: 14rpx;
-	padding: 14rpx 28rpx;
-	padding-bottom: calc(14rpx + env(safe-area-inset-bottom));
+	gap: 7px;
+	padding: 7px 14px;
+	padding-bottom: calc(7px + env(safe-area-inset-bottom));
 	background: rgba(244, 236, 219, 0.97);
-	border-top: 1rpx solid $gf-line-soft;
+	border-top: 0.5px solid $gf-line-soft;
 }
 .gf-foot .gf-btn {
 	flex: 1;
@@ -676,41 +676,41 @@
 
 /* ---------- 表单 ---------- */
 .gf-field {
-	margin-bottom: 24rpx;
+	margin-bottom: 12px;
 }
 .gf-field:last-child {
 	margin-bottom: 0;
 }
 .gf-label {
 	display: block;
-	font-size: 23rpx;
+	font-size: 11.5px;
 	color: $gf-ink-3;
-	margin-bottom: 10rpx;
-	letter-spacing: 1rpx;
+	margin-bottom: 5px;
+	letter-spacing: 0.5px;
 }
 .gf-req {
 	color: $gf-cinnabar;
-	margin-right: 4rpx;
+	margin-right: 2px;
 }
 .gf-input {
 	width: 100%;
-	height: 84rpx;
+	height: 42px;
 	background: #fffdf7;
-	border: 1rpx solid $gf-line-soft;
-	border-radius: 10rpx;
-	padding: 0 20rpx;
-	font-size: 26rpx;
+	border: 0.5px solid $gf-line-soft;
+	border-radius: 5px;
+	padding: 0 10px;
+	font-size: 13px;
 	color: $gf-ink;
 	box-sizing: border-box;
 }
 .gf-textarea {
 	width: 100%;
-	min-height: 150rpx;
+	min-height: 75px;
 	background: #fffdf7;
-	border: 1rpx solid $gf-line-soft;
-	border-radius: 10rpx;
-	padding: 16rpx 20rpx;
-	font-size: 25rpx;
+	border: 0.5px solid $gf-line-soft;
+	border-radius: 5px;
+	padding: 8px 10px;
+	font-size: 12.5px;
 	line-height: 1.65;
 	color: $gf-ink;
 	box-sizing: border-box;
@@ -718,16 +718,16 @@
 .gf-chips {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 12rpx;
+	gap: 6px;
 }
 .gf-chip {
-	height: 56rpx;
-	padding: 0 22rpx;
-	border-radius: 28rpx;
-	border: 1rpx solid $gf-line-soft;
+	height: 28px;
+	padding: 0 11px;
+	border-radius: 14px;
+	border: 0.5px solid $gf-line-soft;
 	background: rgba(255, 253, 247, 0.9);
 	color: $gf-ink-2;
-	font-size: 22rpx;
+	font-size: 11px;
 	display: flex;
 	align-items: center;
 }
@@ -744,15 +744,15 @@
 /* ---------- 提示条 ---------- */
 .gf-notice {
 	display: flex;
-	gap: 12rpx;
-	padding: 16rpx 18rpx;
-	border-radius: 10rpx;
-	font-size: 21rpx;
+	gap: 6px;
+	padding: 8px 9px;
+	border-radius: 5px;
+	font-size: 10.5px;
 	line-height: 1.6;
 	color: #7a5f1c;
 	background: rgba(201, 162, 75, 0.13);
-	border: 1rpx solid rgba(201, 162, 75, 0.26);
-	margin-bottom: 18rpx;
+	border: 0.5px solid rgba(201, 162, 75, 0.26);
+	margin-bottom: 9px;
 }
 .gf-notice.red {
 	color: #8f2d24;
@@ -771,15 +771,15 @@
 
 /* ---------- 进度条 ---------- */
 .gf-prog {
-	height: 10rpx;
-	border-radius: 5rpx;
+	height: 5px;
+	border-radius: 2.5px;
 	background: rgba(140, 130, 116, 0.18);
 	overflow: hidden;
 }
 .gf-prog i {
 	display: block;
 	height: 100%;
-	border-radius: 5rpx;
+	border-radius: 2.5px;
 	background: linear-gradient(90deg, $gf-gold 0%, $gf-cinnabar 100%);
 }
 .gf-prog.ink i {
@@ -790,7 +790,7 @@
 .gf-tabs {
 	display: flex;
 	background: rgba(255, 253, 247, 0.96);
-	border-bottom: 1rpx solid $gf-line-soft;
+	border-bottom: 0.5px solid $gf-line-soft;
 	position: sticky;
 	top: 0;
 	z-index: 3;
@@ -798,14 +798,14 @@
 }
 .gf-tabs-i {
 	flex: 1;
-	height: 80rpx;
+	height: 40px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 25rpx;
+	font-size: 12.5px;
 	color: $gf-ink-2;
 	position: relative;
-	letter-spacing: 1rpx;
+	letter-spacing: 0.5px;
 }
 .gf-tabs-i.on {
 	color: $gf-cinnabar;
@@ -817,9 +817,9 @@
 	bottom: 0;
 	left: 50%;
 	transform: translateX(-50%);
-	width: 40rpx;
-	height: 5rpx;
-	border-radius: 3rpx;
+	width: 20px;
+	height: 2.5px;
+	border-radius: 1.5px;
 	background: $gf-cinnabar;
 }
 
@@ -845,8 +845,8 @@
 	width: 100%;
 	max-height: 84vh;
 	background: $gf-paper;
-	border-radius: 26rpx 26rpx 0 0;
-	border-top: 2rpx solid rgba(201, 162, 75, 0.55);
+	border-radius: 13px 13px 0 0;
+	border-top: 1px solid rgba(201, 162, 75, 0.55);
 	display: flex;
 	flex-direction: column;
 	animation: gf-up 0.22s ease;
@@ -854,77 +854,77 @@
 .gf-sheet-hd {
 	position: relative;
 	flex-shrink: 0;
-	height: 96rpx;
+	height: 48px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 31rpx;
+	font-size: 15.5px;
 	font-weight: 700;
 	color: $gf-ink;
-	letter-spacing: 2rpx;
-	border-bottom: 1rpx solid $gf-line-soft;
+	letter-spacing: 1px;
+	border-bottom: 0.5px solid $gf-line-soft;
 }
 .gf-sheet-x {
 	position: absolute;
-	right: 20rpx;
-	top: 22rpx;
-	width: 52rpx;
-	height: 52rpx;
-	line-height: 48rpx;
+	right: 10px;
+	top: 11px;
+	width: 26px;
+	height: 26px;
+	line-height: 24px;
 	text-align: center;
 	border-radius: 50%;
-	font-size: 30rpx;
+	font-size: 15px;
 	color: $gf-ink-3;
 	background: rgba(140, 130, 116, 0.1);
 }
 .gf-sheet-bd {
 	flex: 1;
 	overflow-y: auto;
-	padding: 24rpx 28rpx;
+	padding: 12px 14px;
 }
 .gf-sheet-ft {
 	flex-shrink: 0;
 	display: flex;
-	gap: 14rpx;
-	padding: 14rpx 28rpx;
-	padding-bottom: calc(14rpx + env(safe-area-inset-bottom));
-	border-top: 1rpx solid $gf-line-soft;
+	gap: 7px;
+	padding: 7px 14px;
+	padding-bottom: calc(7px + env(safe-area-inset-bottom));
+	border-top: 0.5px solid $gf-line-soft;
 }
 .gf-sheet-ft .gf-btn {
 	flex: 1;
 }
 .gf-dialog {
-	width: 580rpx;
+	width: 290px;
 	background: $gf-paper;
-	border-radius: 20rpx;
-	border: 1rpx solid rgba(201, 162, 75, 0.5);
-	padding: 40rpx 32rpx 30rpx;
+	border-radius: 10px;
+	border: 0.5px solid rgba(201, 162, 75, 0.5);
+	padding: 20px 16px 15px;
 	text-align: center;
 	animation: gf-pop 0.18s ease;
 }
 .gf-dialog-t {
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
-	font-size: 33rpx;
+	font-size: 16.5px;
 	font-weight: 700;
 	color: $gf-ink;
-	letter-spacing: 1rpx;
+	letter-spacing: 0.5px;
 }
 .gf-dialog-c {
-	font-size: 25rpx;
+	font-size: 12.5px;
 	color: $gf-ink-2;
 	line-height: 1.7;
-	margin-top: 14rpx;
+	margin-top: 7px;
 }
 .gf-dialog-a {
 	display: flex;
-	gap: 16rpx;
-	margin-top: 30rpx;
+	gap: 8px;
+	margin-top: 15px;
 }
 .gf-dialog-a .gf-btn {
 	flex: 1;
-	height: 76rpx;
-	font-size: 26rpx;
+	height: 38px;
+	font-size: 13px;
 }
 
 /* ---------- 角标 / 悬浮按钮 ---------- */
@@ -932,40 +932,40 @@
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	min-width: 32rpx;
-	height: 32rpx;
-	padding: 0 8rpx;
-	border-radius: 16rpx;
+	min-width: 16px;
+	height: 16px;
+	padding: 0 4px;
+	border-radius: 8px;
 	background: $gf-cinnabar;
 	color: #fdf6e6;
-	font-size: 18rpx;
+	font-size: 9px;
 	line-height: 1;
 }
 .gf-tab .gf-dot {
 	position: absolute;
-	top: -6rpx;
-	right: 10rpx;
+	top: -3px;
+	right: 5px;
 }
 .gf-tab {
 	position: relative;
 }
 .gf-fab {
 	position: fixed;
-	right: 28rpx;
-	bottom: calc(150rpx + env(safe-area-inset-bottom));
-	height: 84rpx;
-	padding: 0 28rpx;
-	border-radius: 42rpx;
+	right: 14px;
+	bottom: calc(75px + env(safe-area-inset-bottom));
+	height: 42px;
+	padding: 0 14px;
+	border-radius: 21px;
 	display: flex;
 	align-items: center;
-	gap: 10rpx;
+	gap: 5px;
 	background: linear-gradient(135deg, #b23a2e 0%, #8f2d24 100%);
-	border: 1rpx solid $gf-gold;
+	border: 0.5px solid $gf-gold;
 	color: #fdf6e6;
-	font-size: 24rpx;
+	font-size: 12px;
 	font-weight: 700;
-	letter-spacing: 1rpx;
-	box-shadow: 0 12rpx 28rpx rgba(178, 58, 46, 0.32);
+	letter-spacing: 0.5px;
+	box-shadow: 0 6px 14px rgba(178, 58, 46, 0.32);
 	z-index: 30;
 }
 
@@ -973,19 +973,19 @@
 .gf-step {
 	display: flex;
 	align-items: flex-start;
-	gap: 16rpx;
-	padding: 14rpx 0;
+	gap: 8px;
+	padding: 7px 0;
 }
 .gf-step-node {
-	width: 44rpx;
-	height: 44rpx;
+	width: 22px;
+	height: 22px;
 	border-radius: 50%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 22rpx;
+	font-size: 11px;
 	flex-shrink: 0;
-	border: 1rpx solid $gf-line;
+	border: 0.5px solid $gf-line;
 	color: $gf-ink-3;
 	background: rgba(255, 253, 247, 0.9);
 }
@@ -1004,42 +1004,42 @@
 .gf-step-main {
 	flex: 1;
 	min-width: 0;
-	padding-top: 4rpx;
+	padding-top: 2px;
 }
 .gf-step-t {
-	font-size: 24rpx;
+	font-size: 12px;
 	color: $gf-ink;
 }
 .gf-step-d {
-	font-size: 20rpx;
+	font-size: 10px;
 	color: $gf-ink-3;
-	margin-top: 4rpx;
+	margin-top: 2px;
 }
 
 /* ---------- 校验行 ---------- */
 .gf-check {
 	display: flex;
-	gap: 14rpx;
+	gap: 7px;
 	align-items: flex-start;
-	padding: 20rpx 0;
-	border-bottom: 1rpx solid $gf-line-soft;
+	padding: 10px 0;
+	border-bottom: 0.5px solid $gf-line-soft;
 }
 .gf-check:last-child {
 	border-bottom: 0;
 }
 .gf-check-ico {
-	width: 44rpx;
-	height: 44rpx;
+	width: 22px;
+	height: 22px;
 	border-radius: 50%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 22rpx;
+	font-size: 11px;
 	font-weight: 700;
 	flex-shrink: 0;
 	background: rgba(58, 106, 82, 0.1);
 	color: #2f6a52;
-	border: 1rpx solid rgba(58, 106, 82, 0.35);
+	border: 0.5px solid rgba(58, 106, 82, 0.35);
 }
 .gf-check-ico.no {
 	background: rgba(178, 58, 46, 0.1);
@@ -1056,15 +1056,15 @@
 	min-width: 0;
 }
 .gf-check-t {
-	font-size: 25rpx;
+	font-size: 12.5px;
 	color: $gf-ink;
 	font-weight: 600;
 }
 .gf-check-d {
-	font-size: 21rpx;
+	font-size: 10.5px;
 	color: $gf-ink-3;
 	line-height: 1.6;
-	margin-top: 4rpx;
+	margin-top: 2px;
 }
 .gf-check-d.err {
 	color: $gf-cinnabar;
@@ -1074,24 +1074,24 @@
 }
 .gf-check-fix {
 	display: flex;
-	gap: 12rpx;
-	margin-top: 12rpx;
+	gap: 6px;
+	margin-top: 6px;
 	flex-wrap: wrap;
 }
 
 /* ---------- 上传格 ---------- */
 .gf-upload {
-	width: 140rpx;
-	height: 140rpx;
-	border-radius: 12rpx;
-	border: 1rpx dashed $gf-line;
+	width: 70px;
+	height: 70px;
+	border-radius: 6px;
+	border: 0.5px dashed $gf-line;
 	background: rgba(255, 253, 247, 0.8);
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 6rpx;
-	font-size: 20rpx;
+	gap: 3px;
+	font-size: 10px;
 	color: $gf-ink-3;
 }
 .gf-upload.done {
@@ -1103,9 +1103,9 @@
 
 /* ---------- 开关 ---------- */
 .gf-switch {
-	width: 78rpx;
-	height: 44rpx;
-	border-radius: 22rpx;
+	width: 39px;
+	height: 22px;
+	border-radius: 11px;
 	background: rgba(140, 130, 116, 0.35);
 	position: relative;
 	flex-shrink: 0;
@@ -1117,33 +1117,33 @@
 .gf-switch::after {
 	content: '';
 	position: absolute;
-	top: 4rpx;
-	left: 4rpx;
-	width: 36rpx;
-	height: 36rpx;
+	top: 2px;
+	left: 2px;
+	width: 18px;
+	height: 18px;
 	border-radius: 50%;
 	background: #fffdf7;
 	transition: transform 0.18s;
 }
 .gf-switch.on::after {
-	transform: translateX(34rpx);
+	transform: translateX(17px);
 }
 
 /* ---------- 其他 ---------- */
 .gf-hint {
-	font-size: 20rpx;
+	font-size: 10px;
 	color: $gf-ink-3;
 	line-height: 1.6;
-	letter-spacing: 1rpx;
+	letter-spacing: 0.5px;
 }
 .gf-hint-c {
 	text-align: center;
-	margin: 22rpx 0 0;
+	margin: 11px 0 0;
 }
 .gf-divider {
-	height: 1rpx;
+	height: 0.5px;
 	background: $gf-line-soft;
-	margin: 20rpx 0;
+	margin: 10px 0;
 }
 .gf-big-num {
 	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
@@ -1153,7 +1153,7 @@
 }
 .gf-link {
 	color: $gf-cinnabar;
-	font-size: 21rpx;
+	font-size: 10.5px;
 }
 
 @keyframes gf-up {

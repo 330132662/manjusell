@@ -1,0 +1,19 @@
+import { createSSRApp } from 'vue'
+import App from './App.uvue'
+// 全局登录守卫：包装 uni 路由 API，未登录访问需登录页面时统一跳未登录页。
+// 幂等，重复调用不会重复包装。
+import { installAuthGuard } from '@/utils/auth'
+// 全屏水印与页面外壳：蒸汽模式使用全局组件 / easycom，不再使用全局 mixin
+import WatermarkOverlay from '@/components/watermark-overlay/index.uvue'
+import PageShell from '@/components/page-shell/index.uvue'
+
+installAuthGuard()
+
+export function createApp() {
+	const app = createSSRApp(App)
+	app.component('WatermarkOverlay', WatermarkOverlay)
+	app.component('PageShell', PageShell)
+	return {
+		app
+	}
+}

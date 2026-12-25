@@ -1,0 +1,299 @@
+<template>
+	<page-shell>
+	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
+		<view class="gf-topbar">
+			<view class="gf-back" @click="do_goBack">‹</view>
+			<view class="gf-topbar-mid">
+				<text class="gf-title">联系技术老师</text>
+				<text class="gf-subtitle">开播 · 设备 · 账号问题，一对一解答</text>
+			</view>
+			<view class="topbar-holder"></view>
+		</view>
+
+		<scroll-view scroll-y class="gf-scroll">
+			<view class="gf-pad">
+				<!-- 技术老师名片 -->
+				<view class="gf-card teacher-card">
+					<view class="teacher-avatar">师</view>
+					<view class="teacher-info">
+						<text class="teacher-name">技术老师</text>
+						<text class="teacher-desc">企业微信 · 实时在线</text>
+					</view>
+					<text class="gf-tag gf-tag-ink">官方</text>
+				</view>
+
+				<!-- 咨询范围 -->
+				<view class="gf-card">
+					<view class="gf-card-title">
+						<text>可以咨询哪些问题</text>
+						<text class="gf-card-title-sub">回复时间 9:00-22:00</text>
+					</view>
+					<view v-for="item in topics" :key="item.t" class="gf-li">
+						<view class="gf-li-ico" :class="item.red ? 'red' : 'ink'">{{ item.ico }}</view>
+						<view class="gf-li-main">
+							<text class="gf-li-t">{{ item.t }}</text>
+							<text class="gf-li-d">{{ item.d }}</text>
+						</view>
+					</view>
+				</view>
+				<!-- #ifdef MP-WEIXIN -->
+				<view v-if="contactPlugId" class="contact-card gf-card">
+					<view class="gf-card-title">
+						<text>联系技术老师</text>
+						<text class="gf-card-title-sub">点击添加企业微信</text>
+					</view>
+					<contact-cell :plugid="contactPlugId" @startmessage="onContactStart"
+						@completemessage="onContactComplete"></contact-cell>
+				</view>
+				<!-- #endif -->
+
+				<!-- #ifndef MP-WEIXIN -->
+				<view class="gf-li" @click="go('/pages/contact-teacher/index')">
+					<view class="gf-li-ico red">师</view>
+					<view class="gf-li-main">
+						<text class="gf-li-t">联系技术老师</text>
+						<text class="gf-li-d">开播 / 设备 / 账号问题一对一解答</text>
+					</view>
+					<text class="gf-li-go">›</text>
+				</view>
+				<!-- #endif -->
+
+			</view>
+		</scroll-view>
+
+	</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import {
+		TECH_TEACHER_KF_URL,
+		WXKF_CORP_ID,
+		WECOM_CONTACT_PLUGID
+	} from '@/utils/config'
+	import {
+		goBack
+	} from '@/utils/nav'
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+const contactPlugId = ref(WECOM_CONTACT_PLUGID || '')
+
+const adding = ref(false)
+
+const fallback = ref(false)
+
+const fallbackTip = ref('')
+
+const topics = ref([{
+						ico: '播',
+						t: '开播异常',
+						d: '推流失败 · 画面卡顿 · 掉线重连',
+						red: true
+					},
+					{
+						ico: '备',
+						t: '设备问题',
+						d: '手机设置 · 麦克风摄像头 · 网络诊断'
+					},
+					{
+						ico: '号',
+						t: '账号绑定',
+						d: '视频号绑定 · 登录异常 · 资产借用'
+					},
+					{
+						ico: '他',
+						t: '其他技术问题',
+						d: '小程序使用 · 工资系统故障反馈'
+					}
+				])
+
+function onContactStart() {}
+
+function onContactComplete(e) {
+				const r = (e && e.detail) || {}
+				if (r.errcode !== 0) {
+					uni.showToast({
+						title: '拉起添加失败(' + (r.errcode || '?') + ')，请稍后重试',
+						icon: 'none'
+					})
+				}
+			}
+
+function addTeacher() {
+				if (adding.value) return
+				adding.value = true
+				fallbackTip.value = ''
+
+
+				if (!WXKF_CORP_ID) {
+					adding.value = false
+					fallback.value = true
+					fallbackTip.value = '尚未配置企业 ID（utils/config.js 的 WXKF_CORP_ID），请先复制链接到微信打开添加。'
+					return
+				}
+
+				wx.openCustomerServiceChat({
+					extInfo: {
+						url: TECH_TEACHER_KF_URL
+					},
+					corpId: WXKF_CORP_ID,
+					showToast: true,
+					success: () => {
+						adding.value = false
+					},
+					fail: (err) => {
+						adding.value = false
+						fallback.value = true
+						fallbackTip.value = '打开客服会话失败（' + ((err && err.errMsg) || '未知原因') + '），可复制下方链接到微信打开。'
+					}
+				})
+
+
+
+				adding.value = false
+				fallback.value = true
+				fallbackTip.value = '当前环境不支持直接拉起微信客服，请复制链接后在微信中打开添加。'
+				copyLink()
+
+			}
+
+function copyLink() {
+				uni.setClipboardData({
+					data: TECH_TEACHER_KF_URL,
+					success: () => uni.showToast({
+						title: '链接已复制',
+						icon: 'none'
+					}),
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
+				})
+			}
+
+function do_goBack() {
+
+				goBack('/pages/not-logged/index')
+			}
+
+onShareAppMessage(() => {
+			return {
+				title: '联系技术老师 · 鼎耀工作台',
+				path: '/pages/contact-teacher/index'
+			}
+		})
+
+onShareTimeline(() => {
+			return {
+				title: '联系技术老师 · 鼎耀工作台',
+				query: ''
+			}
+		})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../styles/guofeng-vars.scss';
+
+	.page {
+		height: 100vh;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.topbar-holder {
+		width: 32px;
+	}
+
+	/* 技术老师名片 */
+	.teacher-card {
+		display: flex;
+		align-items: center;
+		gap: 11px;
+	}
+
+	.teacher-avatar {
+		width: 46px;
+		height: 46px;
+		border-radius: 50%;
+		background: linear-gradient(135deg, #b23a2e 0%, #8f2d24 100%);
+		color: #fdf6e6;
+		font-size: 20px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex-shrink: 0;
+	}
+
+	.teacher-info {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.teacher-name {
+		font-size: 16px;
+		font-weight: 600;
+		color: $gf-ink;
+	}
+
+	.teacher-desc {
+		font-size: 11.5px;
+		color: $gf-ink-2;
+	}
+
+	/* 添加按钮 */
+	.action-card {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.action-card .gf-btn {
+		width: 100%;
+	}
+
+	.gf-hint.warn {
+		color: #8f2d24;
+	}
+
+	/* 链接降级展示 */
+	.link-box {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 9px 11px;
+		background: rgba(26, 24, 21, 0.05);
+		border: 0.5px dashed rgba(58, 74, 82, 0.4);
+		border-radius: 5px;
+	}
+
+	.link-text {
+		flex: 1;
+		min-width: 0;
+		font-size: 10.5px;
+		color: $gf-ink-2;
+		word-break: break-all;
+		line-height: 1.5;
+	}
+
+	.link-copy {
+		flex-shrink: 0;
+		font-size: 11.5px;
+		color: #b23a2e;
+		font-weight: 600;
+	}
+</style>

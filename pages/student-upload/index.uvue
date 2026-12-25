@@ -1,0 +1,526 @@
+<template>
+	<page-shell>
+	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
+		<view class="gf-topbar">
+			<view class="gf-back" @click="handleBack">‹</view>
+			<view class="gf-topbar-mid">
+				<text class="gf-title">视频上传</text>
+				<text class="gf-subtitle">一次可选多个视频，上传后老师可在后台查看</text>
+			</view>
+			<view class="gf-logout" @click="logout">退出</view>
+		</view>
+
+		<scroll-view scroll-y class="gf-scroll">
+			<view class="gf-pad gf-pad-b">
+				<!-- 学员信息 -->
+				<view class="stu-card">
+					<image v-if="profile.avatar" class="stu-avatar" :src="profile.avatar" mode="aspectFill"></image>
+					<view v-else class="stu-avatar stu-avatar-ph">{{ avatarChar }}</view>
+					<view class="stu-info">
+						<text class="stu-name">{{ profile.nickname || '微信学员' }}</text>
+						<text class="stu-desc">共 {{ items.length }} 个视频 · 已上传 {{ doneCount }} 个</text>
+					</view>
+					<text class="gf-tag gf-tag-gold">学员</text>
+				</view>
+
+				<!-- 选择视频 -->
+				<view class="gf-card">
+					<view class="gf-card-title">
+						<text>待上传视频</text>
+						<text class="gf-card-title-sub">单个不超过 {{ MAX_MB }}MB，最多 {{ MAX_COUNT }} 个</text>
+					</view>
+
+					<view v-for="(item, index) in items" :key="item.id" class="up-item">
+						<view class="up-item-main">
+							<view class="up-ico">▶</view>
+							<view class="up-meta">
+								<text class="up-name">{{ item.name || ('视频 ' + (index + 1)) }}</text>
+								<text class="up-sub">{{ fmtSize(item.size) }}<text v-if="item.duration"> · {{ Math.round(item.duration) }}s</text></text>
+								<view v-if="item.status === 'uploading' || item.status === 'done'" class="up-bar">
+									<view class="up-bar-in" :style="{ width: (item.status === 'done' ? 100 : item.progress) + '%' }"></view>
+								</view>
+								<text v-if="item.status === 'fail'" class="up-err">{{ item.error || '上传失败，可点重试' }}</text>
+							</view>
+							<view class="up-right">
+								<text class="up-status" :class="item.status">
+									{{ statusText(item) }}
+								</text>
+								<text v-if="item.status !== 'uploading'" class="up-del" @click="removeItem(index)">删除</text>
+							</view>
+						</view>
+					</view>
+
+					<view v-if="!items.length" class="gf-state small">
+						<text class="gf-state-text">还没有选择视频</text>
+					</view>
+
+					<button class="gf-btn-ghost pick-btn" :disabled="uploading" @click="pickVideos">
+						＋ 选择视频
+					</button>
+				</view>
+
+				<!-- 说明 -->
+				<view class="gf-card tip-card">
+					<view class="gf-card-title">
+						<text>上传须知</text>
+					</view>
+					<text class="tip-line">1. 支持一次选择多个视频，上传过程可查看进度。</text>
+					<text class="tip-line">2. 上传成功后自动进入后台「附件管理 - 视频」列表，老师可直接查看。</text>
+					<text class="tip-line">3. 视频请尽量控制在 {{ MAX_MB }}MB 以内，过大容易超时失败。</text>
+				</view>
+			</view>
+		</scroll-view>
+
+		<!-- 底部操作栏 -->
+		<view class="foot-bar">
+			<button class="gf-btn-main foot-btn" :loading="uploading" :disabled="uploading || !pendingCount"
+				@click="startUpload">
+				{{ uploading ? ('上传中 ' + uploadIndex + '/' + uploadTotal) : (pendingCount ? ('开始上传（' + pendingCount + '）') : '请选择视频') }}
+			</button>
+		</view>
+	</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import { getValidSession, clearLoginSession, LOGIN_GATE_PAGE, ENTRY_PAGE } from '@/utils/auth'
+	import { goBack } from '@/utils/nav'
+	import { wxUpload } from '@/api'
+
+	const MAX_COUNT = 9
+	const MAX_MB = 500
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+import { useShare } from '@/composables/useShare'
+const { copyCurrentPageUrl } = useShare({ registerHooks: true })
+
+const profile = ref({})
+
+const items = ref([])
+
+const uploading = ref(false)
+
+const uploadTotal = ref(0)
+
+const uploadIndex = ref(0)
+
+const seq = ref(0)
+
+const avatarChar = computed(() => {
+				const n = profile.value && profile.value.nickname
+				return n ? n.charAt(0) : '学'
+			})
+
+const doneCount = computed(() => {
+				return items.value.filter((i) => i.status === 'done').length
+			})
+
+const pendingCount = computed(() => {
+				return items.value.filter((i) => i.status === 'idle' || i.status === 'fail').length
+			})
+
+function handleBack() {
+				goBack(LOGIN_GATE_PAGE)
+			}
+
+function logout() {
+				uni.showModal({
+					title: '退出登录',
+					content: '退出后需重新微信授权登录',
+					success: (r) => {
+						if (!r.confirm) return
+						clearLoginSession()
+						uni.reLaunch({ url: LOGIN_GATE_PAGE })
+					}
+				})
+			}
+
+function fmtSize(size) {
+				const n = Number(size || 0)
+				if (!n) return '大小未知'
+				if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' KB'
+				return (n / 1024 / 1024).toFixed(1) + ' MB'
+			}
+
+function statusText(item) {
+				if (item.status === 'uploading') return item.progress + '%'
+				if (item.status === 'done') return '已上传'
+				if (item.status === 'fail') return '失败'
+				return '待上传'
+			}
+
+function pickVideos() {
+				if (uploading.value) return
+				const remain = MAX_COUNT - items.value.length
+				if (remain <= 0) {
+					uni.showToast({ title: `最多 ${MAX_COUNT} 个视频`, icon: 'none' })
+					return
+				}
+
+				uni.chooseMedia({
+					count: remain,
+					mediaType: ['video'],
+					sourceType: ['album', 'camera'],
+					maxDuration: 60,
+					sizeType: ['compressed'],
+					success: (res) => {
+						const files = (res && res.tempFiles) || []
+						files.forEach((f) => addItem(f.tempFilePath || f.path, f.size, f.duration, f.name))
+					},
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
+				})
+
+
+				uni.chooseVideo({
+					compressed: true,
+					sourceType: ['album', 'camera'],
+					maxDuration: 60,
+					success: (res) => {
+						const file = (res && res.tempFile) || null
+						const path = (res && res.tempFilePath) || ''
+						const name = (file && file.name) || ''
+						addItem(path, res && res.size, res && res.duration, name)
+					},
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
+				})
+
+			}
+
+function addItem(path, size, duration, name) {
+				if (!path) return
+				const bytes = Number(size || 0)
+				if (bytes > MAX_MB * 1024 * 1024) {
+					uni.showToast({ title: `视频超过 ${MAX_MB}MB，请压缩后再传`, icon: 'none' })
+					return
+				}
+				seq.value += 1
+				items.value.push({
+					id: 'v' + seq.value,
+					path,
+					size: bytes,
+					duration: Number(duration || 0),
+					name: name || baseName(path),
+					progress: 0,
+					status: 'idle',
+					url: '',
+					error: ''
+				})
+			}
+
+function baseName(path) {
+				const p = String(path || '')
+				const seg = p.split('?')[0].split('/').pop() || ''
+				return seg || 'video.mp4'
+			}
+
+function fileNameOf(item) {
+				const src = String(item.name || '')
+				const m = /\.([a-zA-Z0-9]+)$/.exec(src) || /\.([a-zA-Z0-9]+)$/.exec(String(item.path || '').split('?')[0])
+				const ext = m ? '.' + m[1].toLowerCase() : '.mp4'
+				const base = src ? src.replace(/\.[^.]+$/, '') : ('video_' + item.id)
+				return base + ext
+			}
+
+function removeItem(index) {
+				if (uploading.value) return
+				items.value.splice(index, 1)
+			}
+
+async function startUpload() {
+				if (uploading.value) return
+				const pending = items.value.filter((i) => i.status === 'idle' || i.status === 'fail')
+				if (!pending.length) return
+				uploading.value = true
+				uploadTotal.value = pending.length
+				uploadIndex.value = 0
+				for (let i = 0; i < pending.length; i++) {
+					const item = pending[i]
+					item.status = 'uploading'
+					item.progress = 0
+					item.error = ''
+					try {
+						const data = await wxUpload(item.path, 'video', fileNameOf(item), (p) => {
+							const v = Math.max(0, Math.min(100, Math.round(Number(p) || 0)))
+							if (v > item.progress) item.progress = v
+						})
+						item.status = 'done'
+						item.progress = 100
+						item.url = (data && data.url) || ''
+					} catch (e) {
+						item.status = 'fail'
+
+						item.error = (e && (e.message || e.errMsg)) || '上传失败'
+					}
+					uploadIndex.value = i + 1
+				}
+				uploading.value = false
+				showUploadResult()
+			}
+
+function showUploadResult() {
+				const failed = items.value.filter((i) => i.status === 'fail')
+				const ok = items.value.filter((i) => i.status === 'done').length
+				if (!failed.length) {
+					uni.showModal({
+						title: '上传结果',
+						content: `${ok} 个视频全部上传成功。`,
+						showCancel: false,
+						confirmText: '知道了'
+					})
+					return
+				}
+				const brief = (s, max) => {
+					const t = String(s || '').replace(/\s+/g, ' ').trim()
+					return t.length > max ? t.slice(0, max) + '…' : t
+				}
+				const lines = failed.map((i, n) => {
+					const name = brief(i.name || ('视频 ' + (n + 1)), 28)
+					return `${n + 1}. ${name}\n   ${brief(i.error || '上传失败', 160)}`
+				})
+				uni.showModal({
+					title: `上传结果：${ok} 成功 / ${failed.length} 失败`,
+					content: `失败详情(请截图反馈)：\n\n${lines.join('\n\n')}`,
+					showCancel: false,
+					confirmText: '知道了'
+				})
+			}
+
+onLoad(() => {
+
+
+			const session = getValidSession()
+			if (!session) {
+				uni.reLaunch({ url: LOGIN_GATE_PAGE })
+				return
+			}
+			if (session.role !== 'student') {
+				uni.reLaunch({ url: ENTRY_PAGE })
+				return
+			}
+			const cached = uni.getStorageSync('student_profile')
+			if (cached && (cached.nickname || cached.avatar)) {
+				profile.value = cached
+			}
+		})
+
+onShow(() => {
+
+			if (!getValidSession()) {
+				uni.reLaunch({ url: LOGIN_GATE_PAGE })
+			}
+		})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../styles/guofeng-vars.scss';
+
+	.page {
+		height: 100vh;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.topbar-holder {
+		width: 32px;
+	}
+
+	.gf-logout {
+		width: 48px;
+		text-align: right;
+		font-size: 13px;
+		color: $gf-ink-3;
+	}
+
+	/* 学员信息条 */
+	.stu-card {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 12px 12px;
+		margin-bottom: 11px;
+		background: $gf-card;
+		border: 0.5px solid $gf-line;
+		border-radius: 9px;
+		box-shadow: 0 4px 12px rgba(58, 74, 82, 0.08);
+	}
+
+	.stu-avatar {
+		width: 48px;
+		height: 48px;
+		border-radius: 50%;
+		border: 1px solid $gf-gold;
+		flex-shrink: 0;
+		background: rgba(201, 162, 75, 0.12);
+	}
+
+	.stu-avatar-ph {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		font-size: 20px;
+		font-weight: 700;
+		color: $gf-ink;
+	}
+
+	.stu-info {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.stu-name {
+		font-size: 15px;
+		font-weight: 600;
+		color: $gf-ink;
+	}
+
+	.stu-desc {
+		font-size: 11px;
+		color: $gf-ink-3;
+	}
+
+	/* 待上传列表 */
+	.up-item {
+		padding: 9px 0;
+		border-bottom: 0.5px solid $gf-line-soft;
+	}
+
+	.up-item-main {
+		display: flex;
+		align-items: flex-start;
+		gap: 8px;
+	}
+
+	.up-ico {
+		width: 28px;
+		height: 28px;
+		line-height: 28px;
+		text-align: center;
+		border-radius: 5px;
+		background: rgba(58, 74, 82, 0.08);
+		color: $gf-cinnabar;
+		font-size: 12px;
+		flex-shrink: 0;
+		padding-left: 2px;
+	}
+
+	.up-meta {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+	}
+
+	.up-name {
+		font-size: 13px;
+		color: $gf-ink;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.up-sub {
+		font-size: 10.5px;
+		color: $gf-ink-3;
+	}
+
+	.up-bar {
+		margin-top: 4px;
+		height: 4px;
+		border-radius: 4px;
+		background: rgba(201, 162, 75, 0.18);
+		overflow: hidden;
+	}
+
+	.up-bar-in {
+		height: 100%;
+		background: linear-gradient(90deg, $gf-gold 0%, $gf-cinnabar 100%);
+		transition: width 0.2s ease;
+	}
+
+	.up-err {
+		font-size: 10.5px;
+		color: $gf-cinnabar;
+	}
+
+	.up-right {
+		flex-shrink: 0;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 5px;
+	}
+
+	.up-status {
+		font-size: 10.5px;
+		color: $gf-ink-3;
+	}
+
+	.up-status.done {
+		color: #2f7a4d;
+	}
+
+	.up-status.fail {
+		color: $gf-cinnabar;
+	}
+
+	.up-status.uploading {
+		color: $gf-gold;
+	}
+
+	.up-del {
+		font-size: 10.5px;
+		color: $gf-ink-3;
+		padding: 2px 4px;
+	}
+
+	.pick-btn {
+		width: 100%;
+		margin-top: 10px;
+	}
+
+	.tip-card {
+		margin-top: 11px;
+	}
+
+	.tip-line {
+		display: block;
+		margin-top: 5px;
+		font-size: 11.5px;
+		line-height: 1.7;
+		color: $gf-ink-2;
+	}
+
+	/* 底部操作栏 */
+	.foot-bar {
+		flex-shrink: 0;
+		padding: 9px 14px calc(9px + env(safe-area-inset-bottom));
+		background: $gf-paper;
+		border-top: 0.5px solid $gf-line-soft;
+	}
+
+	.foot-btn {
+		width: 100%;
+	}
+</style>

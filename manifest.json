@@ -5,54 +5,23 @@
     "versionName" : "1.0.7",
     "versionCode" : 9,
     "transformPx" : false,
-    /* 5+App特有相关 */
-    "app-plus" : {
-        "usingComponents" : true,
-        "nvueStyleCompiler" : "uni-app",
-        "compilerVersion" : 3,
-        "splashscreen" : {
-            "alwaysShowBeforeRender" : true,
-            "waiting" : true,
-            "autoclose" : true,
-            "delay" : 0
-        },
-        /* 模块配置 */
-        "modules" : {
-            "VideoPlayer" : {}
-        },
-        /* 原生插件配置（本地插件，键名为插件 id） */
-        "nativePlugins" : {
-            "DYVisitorPush" : {}
-        },
-        /* 应用发布信息 */
+    /* uni-app x 项目标识：蒸汽模式 + JS 脚本（5.31+ 支持 js/ts/uts 独立策略，无需把 JS 全量改写为 UTS 强类型） */
+    "uni-app-x" : {
+        "flex-direction" : "row",
+        "vapor" : true,
+        "styleIsolationVersion" : "2",
+        "vapor-render-target" : "bytecode",
+        "vapor-default-script-lang" : "js"
+    },
+    /* App 通用配置（uni-app x 不再使用 app-plus 节点） */
+    "app" : {
+        "defaultAppTheme" : "light",
+        "initPrivacyAuthorization" : "auto",
         "distribute" : {
-            /* android打包配置 */
-            "android" : {
-                "permissions" : [
-                    "<uses-permission android:name=\"android.permission.CHANGE_NETWORK_STATE\"/>",
-                    "<uses-permission android:name=\"android.permission.MOUNT_UNMOUNT_FILESYSTEMS\"/>",
-                    "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
-                    "<uses-permission android:name=\"android.permission.READ_LOGS\"/>",
-                    "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",
-                    "<uses-feature android:name=\"android.hardware.camera.autofocus\"/>",
-                    "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
-                    "<uses-permission android:name=\"android.permission.CAMERA\"/>",
-                    "<uses-permission android:name=\"android.permission.GET_ACCOUNTS\"/>",
-                    "<uses-permission android:name=\"android.permission.READ_PHONE_STATE\"/>",
-                    "<uses-permission android:name=\"android.permission.CHANGE_WIFI_STATE\"/>",
-                    "<uses-permission android:name=\"android.permission.WAKE_LOCK\"/>",
-                    "<uses-permission android:name=\"android.permission.FLASHLIGHT\"/>",
-                    "<uses-feature android:name=\"android.hardware.camera\"/>",
-                    "<uses-permission android:name=\"android.permission.WRITE_SETTINGS\"/>"
-                ]
-            },
-            /* ios打包配置 */
-            "ios" : {
-                "dSYMs" : false
-            },
-            /* SDK配置 */
-            "sdkConfigs" : {
-                "push" : {}
+            "syncDebug" : false,
+            "modules" : {
+                "uni-video" : {},
+                "uni-push" : {}
             },
             "icons" : {
                 "android" : {
@@ -88,6 +57,42 @@
             }
         }
     },
+    "app-android" : {
+        "defaultAppTheme" : "light",
+        "initPrivacyAuthorization" : "auto",
+        "distribute" : {
+            "syncDebug" : false,
+            "minSdkVersion" : 21,
+            "abiFilters" : [ "arm64-v8a" ],
+            "permissions" : [
+                "<uses-permission android:name=\"android.permission.CHANGE_NETWORK_STATE\"/>",
+                "<uses-permission android:name=\"android.permission.MOUNT_UNMOUNT_FILESYSTEMS\"/>",
+                "<uses-permission android:name=\"android.permission.VIBRATE\"/>",
+                "<uses-permission android:name=\"android.permission.READ_LOGS\"/>",
+                "<uses-permission android:name=\"android.permission.ACCESS_WIFI_STATE\"/>",
+                "<uses-feature android:name=\"android.hardware.camera.autofocus\"/>",
+                "<uses-permission android:name=\"android.permission.ACCESS_NETWORK_STATE\"/>",
+                "<uses-permission android:name=\"android.permission.CAMERA\"/>",
+                "<uses-permission android:name=\"android.permission.GET_ACCOUNTS\"/>",
+                "<uses-permission android:name=\"android.permission.READ_PHONE_STATE\"/>",
+                "<uses-permission android:name=\"android.permission.CHANGE_WIFI_STATE\"/>",
+                "<uses-permission android:name=\"android.permission.WAKE_LOCK\"/>",
+                "<uses-permission android:name=\"android.permission.FLASHLIGHT\"/>",
+                "<uses-feature android:name=\"android.hardware.camera\"/>",
+                "<uses-permission android:name=\"android.permission.WRITE_SETTINGS\"/>"
+            ]
+        }
+    },
+    "app-ios" : {
+        "defaultAppTheme" : "light",
+        "initPrivacyAuthorization" : "auto",
+        "distribute" : {
+            "syncDebug" : false,
+            "devices" : "universal",
+            "CFBundleName" : "DingyaoWorkbench",
+            "UIRequiresFullScreen" : false
+        }
+    },
     /* 快应用特有相关 */
     "quickapp" : {},
     /* 小程序特有相关 */
@@ -102,29 +107,17 @@
                 "desc" : "用于给学员调试网络环境时获取位置"
             }
         },
-        "requiredPrivateInfos" : [ "getLocation" ],
-        "secureNetwork" : {
-            "enable" : false
-        }
+        "requiredPrivateInfos" : [ "getLocation" ]
     },
-    "mp-alipay" : {
-        "usingComponents" : true
-    },
-    "mp-baidu" : {
-        "usingComponents" : true
-    },
-    "mp-toutiao" : {
-        "usingComponents" : true
-    },
-    "vueVersion" : "3",
-    "h5" : {
+    "mp-alipay" : {},
+    "mp-baidu" : {},
+    "mp-toutiao" : {},
+    "web" : {
         "title" : "鼎耀文化传媒",
         "router" : {
             "mode" : "hash",
             "base" : "/manjusell/"
         },
-        /* rpx 在 H5 宽屏的缩放上限：超过 750px 的屏幕 rpx 按 750 计算(=1rpx:1px)，避免桌面端内容被放大，比例回归常规 */
-        "rpxCalcMaxDeviceWidth" : 960,
         "optimization" : {
             "treeShaking" : {
                 "enable" : false

@@ -2,8 +2,8 @@
 	"easycom": {
 		"autoscan": true,
 		"custom": {
-			"^watermark-overlay$": "@/components/watermark-overlay/index.vue",
-			"^page-shell$": "@/components/page-shell/index.vue"
+			"^watermark-overlay$": "@/components/watermark-overlay/index.uvue",
+			"^page-shell$": "@/components/page-shell/index.uvue"
 		}
 	},
 	"pages": [

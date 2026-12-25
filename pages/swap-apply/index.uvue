@@ -1,0 +1,639 @@
+﻿<template>
+	<page-shell>
+	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
+		<!-- ===== 顶栏 ===== -->
+		<view class="gf-topbar">
+			<view class="gf-back" @click="goBack">‹</view>
+			<view class="gf-topbar-mid">
+				<text class="gf-title">发起换班</text>
+				<text class="gf-subtitle">换班申请 · 提交后由运营审核</text>
+			</view>
+			<view class="topbar-holder"></view>
+		</view>
+
+		<scroll-view scroll-y class="body">
+			<!-- ===== 换出的排班 ===== -->
+			<view class="gf-card slotcard">
+				<view class="gf-card-title">
+					<text>我要换出的排班</text>
+					<text class="slot-seal">换出</text>
+				</view>
+				<view class="slot">
+					<view class="slot-date">
+						<text class="slot-date-main">{{ source.plan_date }}</text>
+						<text class="slot-date-time">{{ source.start_time }} - {{ source.end_time }}</text>
+					</view>
+					<view class="slot-line"></view>
+					<text class="slot-topic">{{ source.topic || '未命名场次' }}</text>
+				</view>
+			</view>
+
+			<!-- ===== 换班方式 ===== -->
+			<view class="gf-card">
+				<view class="gf-card-title">
+					<text>换班方式</text>
+					<text class="gf-card-title-sub">二选一</text>
+				</view>
+				<view class="tabs">
+					<view class="tab" :class="{ on: reqType === 1 }" @click="switchType(1)">
+						<text class="tab-seal">代</text>
+						<text class="tab-txt">请人代班</text>
+					</view>
+					<view class="tab" :class="{ on: reqType === 2 }" @click="switchType(2)">
+						<text class="tab-seal">换</text>
+						<text class="tab-txt">与人互调</text>
+					</view>
+				</view>
+				<view class="hint">
+					<text class="hint-mark">注</text>
+					<text class="hint-txt">
+						{{ reqType === 1 ? '把你的场次交给别人，你不接手对方的班。' : '双方互换场次，两场都要能接得住才能提交。' }}
+					</text>
+				</view>
+			</view>
+
+			<!-- ===== 候选主播 ===== -->
+			<view class="gf-card">
+				<view class="gf-card-title">
+					<text>{{ reqType === 1 ? '可代班主播' : '可互换的主播' }}</text>
+					<text class="gf-card-title-sub">按技能 + 时段 + 负载排序</text>
+				</view>
+
+				<view v-if="loading" class="gf-state small">
+					<text class="gf-state-text">计算候选中…</text>
+				</view>
+
+				<view v-else-if="reqType === 1">
+					<view v-if="covers.length === 0" class="empty">
+						<text class="gf-state-ico">候</text>
+						<text class="empty-text">{{ reason || '暂无可用候选' }}</text>
+						<text class="empty-tip">可改天再试，或直接在「我的排班」发起请假让运营处理</text>
+					</view>
+
+					<view
+						v-for="c in covers"
+						:key="c.anchor_id"
+						class="person"
+						:class="{ picked: pickedAnchor === c.anchor_id }"
+						@click="pickAnchor(c)"
+					>
+						<view class="person-avatar">{{ (c.anchor_name || '?').slice(0, 1) }}</view>
+						<view class="person-main">
+							<view class="person-head">
+								<text class="person-name">{{ c.anchor_name }}</text>
+								<text class="person-score-seal">{{ c.score }}</text>
+							</view>
+							<text class="person-reason">{{ c.reason }}</text>
+						</view>
+						<view class="person-check">
+							<text v-if="pickedAnchor === c.anchor_id">已选</text>
+							<text v-else>选择</text>
+						</view>
+					</view>
+
+					<view v-if="blocked.length" class="blocked">
+						<text class="blocked-title">以下主播接不住这场</text>
+						<view v-for="b in blocked" :key="b.anchor_id" class="blocked-item">
+							<text class="blocked-name">{{ b.anchor_name }}</text>
+							<text class="blocked-msg">{{ (b.blockers && b.blockers[0] && b.blockers[0].message) || '不满足约束' }}</text>
+						</view>
+					</view>
+				</view>
+
+				<view v-else>
+					<view v-if="mutual.length === 0" class="empty">
+						<text class="gf-state-ico">空</text>
+						<text class="empty-text">附近没有可互换的场次</text>
+						<text class="empty-tip">互调只展示「互换后双方都不冲突」的场次</text>
+					</view>
+
+					<view
+						v-for="m in mutual"
+						:key="m.to_plan_id"
+						class="person"
+						:class="{ picked: pickedToPlanId === m.to_plan_id }"
+						@click="pickMutual(m)"
+					>
+						<view class="person-avatar">{{ (m.to_anchor_name || '?').slice(0, 1) }}</view>
+						<view class="person-main">
+							<view class="person-head">
+								<text class="person-name">{{ m.to_anchor_name }}</text>
+								<text class="person-score-seal swap">⇄</text>
+							</view>
+							<text class="person-reason">{{ m.target_date }} {{ m.target_start }}-{{ m.target_end }} · {{ m.topic }}</text>
+						</view>
+						<view class="person-check">
+							<text v-if="pickedToPlanId === m.to_plan_id">已选</text>
+							<text v-else>选择</text>
+						</view>
+					</view>
+				</view>
+			</view>
+
+			<!-- ===== 申请理由 ===== -->
+			<view class="gf-card">
+				<view class="gf-card-title">
+					<text>申请理由</text>
+					<text class="gf-card-title-sub">选填</text>
+				</view>
+				<textarea
+					v-model="reasonText"
+					class="textarea"
+					placeholder="简单说明原因，方便运营快速审核（选填）"
+					placeholder-class="ph"
+					maxlength="200"
+				/>
+			</view>
+
+			<view class="footer">
+				<view class="gf-btn-main" :class="{ disabled: !canSubmit }" @click="submit">
+					{{ submitting ? '提交中…' : '提交换班申请' }}
+				</view>
+				<text class="footer-note">提交后将由运营审核，审核结果会在站内提醒中通知</text>
+			</view>
+		</scroll-view>
+	</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import { getSwapCandidates, applySwap } from '@/api/index'
+	import { goBack as navBack } from '@/utils/nav'
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+import { useShare } from '@/composables/useShare'
+const { copyCurrentPageUrl } = useShare({ registerHooks: true })
+
+const planId = ref(0)
+
+const reqType = ref(1)
+
+const source = ref({})
+
+const covers = ref([])
+
+const blocked = ref([])
+
+const mutual = ref([])
+
+const reason = ref('')
+
+const reasonText = ref('')
+
+const pickedAnchor = ref(0)
+
+const pickedAnchorName = ref('')
+
+const pickedToPlanId = ref(0)
+
+const loading = ref(false)
+
+const submitting = ref(false)
+
+const canSubmit = computed(() => {
+				if (reqType.value === 1) return !!pickedAnchor.value
+				return !!pickedAnchor.value && !!pickedToPlanId.value
+			})
+
+async function load() {
+				if (!planId.value) {
+					uni.showToast({ title: '缺少排班参数', icon: 'none' })
+					return
+				}
+				loading.value = true
+				try {
+					const res = await getSwapCandidates({ from_plan_id: planId.value, limit: 8 })
+					source.value = res.from_plan || {}
+					covers.value = res.covers || []
+					blocked.value = res.blocked || []
+					mutual.value = res.mutual || []
+					reason.value = res.reason || ''
+				} catch (e) {
+					reason.value = e.message || ''
+				} finally {
+					loading.value = false
+				}
+			}
+
+function switchType(t) {
+				reqType.value = t
+				pickedAnchor.value = 0
+				pickedAnchorName.value = ''
+				pickedToPlanId.value = 0
+			}
+
+function pickAnchor(c) {
+				if (pickedAnchor.value === c.anchor_id) {
+					pickedAnchor.value = 0
+					pickedAnchorName.value = ''
+					return
+				}
+				pickedAnchor.value = c.anchor_id
+				pickedAnchorName.value = c.anchor_name
+
+				if (reqType.value === 2) pickedToPlanId.value = 0
+			}
+
+function pickMutual(m) {
+				if (pickedToPlanId.value === m.to_plan_id) {
+					pickedToPlanId.value = 0
+					return
+				}
+				pickedAnchor.value = m.to_anchor_id
+				pickedAnchorName.value = m.to_anchor_name
+				pickedToPlanId.value = m.to_plan_id
+			}
+
+async function submit() {
+				if (!canSubmit.value) {
+					uni.showToast({ title: reqType.value === 1 ? '请选择代班主播' : '请选择互换对象', icon: 'none' })
+					return
+				}
+				submitting.value = true
+				try {
+					await applySwap({
+						req_type: reqType.value,
+						from_plan_id: planId.value,
+						to_anchor_id: pickedAnchor.value,
+						to_plan_id: reqType.value === 2 ? pickedToPlanId.value : 0,
+						reason: reasonText.value
+					})
+					uni.showToast({ title: '已提交，等待审核', icon: 'success' })
+					setTimeout(() => {
+						uni.redirectTo({ url: '/pages/my-requests/index' })
+					}, 700)
+				} catch (e) {
+
+				} finally {
+					submitting.value = false
+				}
+			}
+
+function goBack() {
+
+				navBack()
+			}
+
+onLoad((options) => {
+			planId.value = Number(options.plan_id || 0)
+			load()
+		})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../styles/guofeng-vars.scss';
+.page {
+	height: 100vh;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+.body {
+	flex: 1;
+	overflow: hidden;
+	padding: 12px 14px 0;
+}
+
+/* ===== 换出的排班 ===== */
+.slot-seal {
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	font-size: 9.5px;
+	font-weight: 700;
+	color: $gf-cinnabar;
+	border: 1px solid $gf-cinnabar;
+	border-radius: 3px;
+	padding: 1px 5px;
+	background: rgba(178, 58, 46, 0.06);
+	letter-spacing: 0;
+}
+
+.slot {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 9px 9px;
+	border-radius: 6px;
+	background: linear-gradient(180deg, #fdf7ec 0%, #f6ecd8 100%);
+	border: 0.5px solid rgba(201, 162, 75, 0.35);
+}
+
+.slot-date {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	flex-shrink: 0;
+}
+
+.slot-date-main {
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	font-size: 17px;
+	font-weight: 700;
+	color: $gf-ink;
+	letter-spacing: 0.5px;
+}
+
+.slot-date-time {
+	font-size: 10.5px;
+	color: $gf-cinnabar;
+	font-weight: 700;
+}
+
+.slot-line {
+	width: 0.5px;
+	align-self: stretch;
+	background: rgba(201, 162, 75, 0.4);
+}
+
+.slot-topic {
+	flex: 1;
+	font-size: 13px;
+	color: $gf-ink;
+	font-weight: 700;
+	line-height: 1.5;
+}
+
+/* ===== 换班方式 ===== */
+.tabs {
+	display: flex;
+	gap: 8px;
+	margin-bottom: 8px;
+}
+
+.tab {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	height: 42px;
+	border: 0.5px solid $gf-line-soft;
+	border-radius: 6px;
+	background: rgba(255, 253, 247, 0.85);
+}
+
+.tab-seal {
+	width: 20px;
+	height: 20px;
+	line-height: 18px;
+	text-align: center;
+	border: 0.5px solid rgba(140, 130, 116, 0.4);
+	border-radius: 2px;
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	font-size: 10.5px;
+	font-weight: 700;
+	color: $gf-ink-3;
+}
+
+.tab-txt {
+	font-size: 13px;
+	color: $gf-ink-2;
+	letter-spacing: 0.5px;
+}
+
+.tab.on {
+	border-color: $gf-cinnabar;
+	background: rgba(178, 58, 46, 0.06);
+}
+
+.tab.on .tab-seal {
+	border-color: $gf-cinnabar;
+	background: $gf-cinnabar;
+	color: #fdf6e6;
+}
+
+.tab.on .tab-txt {
+	color: $gf-cinnabar;
+	font-weight: 700;
+}
+
+.hint {
+	display: flex;
+	gap: 5px;
+	padding: 7px 8px;
+	border-radius: 4px;
+	background: rgba(201, 162, 75, 0.09);
+	border: 0.5px solid rgba(201, 162, 75, 0.3);
+}
+
+.hint-mark {
+	width: 15px;
+	height: 15px;
+	line-height: 14px;
+	text-align: center;
+	border: 0.5px solid rgba(201, 162, 75, 0.7);
+	border-radius: 1.5px;
+	font-size: 8.5px;
+	color: #8a6a1f;
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	flex-shrink: 0;
+}
+
+.hint-txt {
+	flex: 1;
+	font-size: 10.5px;
+	color: $gf-ink-2;
+	line-height: 1.55;
+}
+
+/* ===== 候选 ===== */
+.person {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	padding: 9px;
+	border: 0.5px solid $gf-line-soft;
+	border-radius: 7px;
+	background: rgba(255, 253, 247, 0.92);
+	margin-bottom: 7px;
+}
+
+.person.picked {
+	border-color: $gf-cinnabar;
+	background: rgba(178, 58, 46, 0.045);
+	box-shadow: 0 2.5px 8px rgba(178, 58, 46, 0.1);
+}
+
+.person-avatar {
+	width: 38px;
+	height: 38px;
+	line-height: 37px;
+	text-align: center;
+	border-radius: 50%;
+	border: 1px solid $gf-gold;
+	background: linear-gradient(180deg, #fffdf7 0%, #f0e4cd 100%);
+	color: $gf-ink;
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	font-size: 16px;
+	font-weight: 700;
+	flex-shrink: 0;
+	box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.7);
+}
+
+.person-main {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.person-head {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+}
+
+.person-name {
+	font-size: 13.5px;
+	font-weight: 700;
+	color: $gf-ink;
+	letter-spacing: 0.5px;
+}
+
+.person-score-seal {
+	min-width: 22px;
+	height: 18px;
+	line-height: 16px;
+	text-align: center;
+	padding: 0 3px;
+	border: 1px solid $gf-cinnabar;
+	border-radius: 2px;
+	color: $gf-cinnabar;
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	font-size: 10px;
+	font-weight: 700;
+	background: rgba(178, 58, 46, 0.06);
+}
+
+.person-score-seal.swap {
+	border-color: $gf-indigo;
+	color: $gf-indigo;
+	background: rgba(58, 74, 82, 0.06);
+}
+
+.person-reason {
+	font-size: 10.5px;
+	color: $gf-ink-3;
+	line-height: 1.5;
+}
+
+.person-check {
+	flex-shrink: 0;
+	height: 26px;
+	line-height: 25px;
+	padding: 0 9px;
+	border-radius: 4px;
+	border: 0.5px solid $gf-line;
+	font-size: 10.5px;
+	color: $gf-ink-2;
+	background: rgba(255, 253, 247, 0.9);
+}
+
+.person.picked .person-check {
+	border-color: $gf-cinnabar;
+	color: #fdf6e6;
+	background: $gf-cinnabar;
+}
+
+/* ===== 不可接 ===== */
+.blocked {
+	margin-top: 3px;
+	padding: 8px 9px;
+	border-radius: 5px;
+	background: rgba(140, 130, 116, 0.07);
+	border: 0.5px dashed rgba(140, 130, 116, 0.35);
+}
+
+.blocked-title {
+	display: block;
+	font-size: 10.5px;
+	color: $gf-ink-3;
+	margin-bottom: 5px;
+	letter-spacing: 0.5px;
+}
+
+.blocked-item {
+	display: flex;
+	align-items: baseline;
+	gap: 5px;
+	margin-bottom: 3px;
+}
+
+.blocked-name {
+	font-size: 10.5px;
+	color: $gf-ink-2;
+	font-weight: 700;
+	flex-shrink: 0;
+}
+
+.blocked-msg {
+	font-size: 10px;
+	color: $gf-ink-3;
+	line-height: 1.5;
+}
+
+/* ===== 空态 ===== */
+.empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	padding: 20px 10px;
+	gap: 4px;
+}
+
+.empty-text {
+	font-size: 12px;
+	color: $gf-ink-2;
+	letter-spacing: 0.5px;
+}
+
+.empty-tip {
+	font-size: 10px;
+	color: $gf-ink-3;
+	text-align: center;
+	line-height: 1.6;
+}
+
+/* ===== 理由 ===== */
+.textarea {
+	width: 100%;
+	min-height: 75px;
+	padding: 9px;
+	box-sizing: border-box;
+	border: 0.5px solid $gf-line-soft;
+	border-radius: 5px;
+	background: rgba(255, 253, 247, 0.9);
+	font-size: 12px;
+	color: $gf-ink;
+	line-height: 1.6;
+}
+
+.ph {
+	color: $gf-ink-3;
+	font-size: 11.5px;
+}
+
+/* ===== 底部 ===== */
+.footer {
+	padding: 5px 0 20px;
+	padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+.footer-note {
+	display: block;
+	margin-top: 8px;
+	text-align: center;
+	font-size: 9.5px;
+	color: $gf-ink-3;
+	line-height: 1.6;
+	letter-spacing: 0.5px;
+}
+</style>

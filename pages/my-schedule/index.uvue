@@ -1,0 +1,1119 @@
+﻿<template>
+	<page-shell>
+	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
+		<!-- ===== 顶栏 ===== -->
+		<view class="gf-topbar">
+			<view class="gf-back" @click="goBack">‹</view>
+			<view class="gf-topbar-mid">
+				<text class="gf-title">我的排班</text>
+				<text class="gf-subtitle">主播工作台 · 周视图</text>
+			</view>
+			<view class="topbar-actions">
+				<view class="topbar-action" @click="goGrab">
+					<text class="topbar-action-text">抢班</text>
+				</view>
+				<view class="topbar-action" @click="goNotice">
+					<text class="topbar-action-text">消息</text>
+					<text v-if="unread > 0" class="topbar-badge">{{ unread > 99 ? '99+' : unread }}</text>
+				</view>
+			</view>
+		</view>
+
+		<!-- ===== 上播签到入口（标题下方显著位置） ===== -->
+		<navigator class="checkin-bar" url="/pages/anchor-scan/index" open-type="navigate">
+			<view class="checkin-seal">播</view>
+			<view class="checkin-main">
+				<text class="checkin-title">扫码上播</text>
+				<text class="checkin-sub">扫房间码 → 四维校验 → 合规自查 → 开播</text>
+			</view>
+			<text class="checkin-go">进入 ›</text>
+		</navigator>
+
+		<!-- ===== 换班邀请 / 本组排班确认（按身份出现） ===== -->
+		<view v-if="extra.swapInvite || extra.leaderPending" class="extra-bar">
+			<navigator
+				v-if="extra.swapInvite"
+				class="extra-item"
+				url="/pages/swap-invite/index"
+				open-type="navigate"
+			>
+				<text class="extra-seal">换</text>
+				<view class="extra-main">
+					<text class="extra-t">{{ extra.swapInvite.fromName }} 邀请你换班</text>
+					<text class="extra-d">24 小时内处理，逾期失效</text>
+				</view>
+				<text class="extra-go">去处理 ›</text>
+			</navigator>
+			<navigator
+				v-if="extra.leaderPending"
+				class="extra-item gold"
+				url="/pages/team-schedule/index"
+				open-type="navigate"
+			>
+				<text class="extra-seal">组</text>
+				<view class="extra-main">
+					<text class="extra-t">本组有 {{ extra.leaderPending }} 条排班待确认</text>
+					<text class="extra-d">确认后进入公示</text>
+				</view>
+				<text class="extra-go">去确认 ›</text>
+			</navigator>
+		</view>
+
+		<!-- ===== 周切换 + 周日期轴 ===== -->
+		<view class="weekwrap">
+			<view class="weekbar">
+				<view class="week-nav" @click="shiftWeek(-1)">‹</view>
+				<view class="week-center">
+					<text class="week-range">{{ rangeText }}</text>
+					<text class="week-sub">{{ monthLabel }}</text>
+				</view>
+				<view class="week-nav" @click="shiftWeek(1)">›</view>
+			</view>
+
+			<scroll-view scroll-x class="dateaxis">
+				<view class="axis-inner">
+					<view v-for="day in days" :key="'ax-' + day.date" class="axis-cell" :class="{ on: day.is_today }">
+						<text class="axis-week">{{ day.week_label }}</text>
+						<text class="axis-date">{{ day.date.slice(5) }}</text>
+						<view v-if="day.is_today" class="axis-seal">今</view>
+						<view v-else class="axis-dot" :class="{ empty: day.count === 0 }"></view>
+					</view>
+				</view>
+			</scroll-view>
+		</view>
+
+		<scroll-view scroll-y class="body">
+			<!-- ===== 开播提醒 ===== -->
+			<view class="notice">
+				<view class="notice-seal">
+					<text>提醒</text>
+				</view>
+				<view class="notice-main">
+					<text class="notice-title">
+						{{ summary.need_confirm > 0 ? '有 ' + summary.need_confirm + ' 场排班待你确认' : '本周排班已确认完毕' }}
+					</text>
+					<text class="notice-desc">
+						本周共 {{ summary.count }} 场 · {{ summary.hours }} 小时，确认后请按时开播
+					</text>
+				</view>
+			</view>
+
+			<!-- ===== 汇总 ===== -->
+			<view class="summary">
+				<view class="summary-item">
+					<text class="summary-value">{{ summary.count }}</text>
+					<text class="summary-label">场次</text>
+				</view>
+				<view class="summary-divider"></view>
+				<view class="summary-item">
+					<text class="summary-value">{{ summary.hours }}</text>
+					<text class="summary-label">小时</text>
+				</view>
+				<view class="summary-divider"></view>
+				<view class="summary-item">
+					<text class="summary-value" :class="{ warn: summary.need_confirm > 0 }">{{ summary.need_confirm }}</text>
+					<text class="summary-label">待确认</text>
+				</view>
+			</view>
+
+			<view v-if="loading && days.length === 0" class="gf-state">
+				<text class="gf-state-text">加载中…</text>
+			</view>
+
+			<view v-else-if="errorMsg" class="gf-state">
+				<text class="gf-state-text">{{ errorMsg }}</text>
+				<view class="retry-btn" @click="load">重新加载</view>
+			</view>
+
+			<view v-else-if="days.length === 0" class="gf-state">
+				<text class="gf-state-ico">闲</text>
+				<text class="gf-state-text">本周暂无排班</text>
+			</view>
+
+			<view v-else class="daylist">
+				<view v-for="day in days" :key="day.date" class="dayblock">
+					<view class="dayhead">
+						<view class="rail">
+							<view class="rail-dot" :class="{ today: day.is_today }"></view>
+						</view>
+						<view class="dayhead-main">
+							<text class="daydate">{{ day.date.slice(5) }}</text>
+							<text class="dayweek">{{ day.week_label }}</text>
+							<text v-if="day.is_today" class="daytag today">今</text>
+							<text v-if="day.count === 0" class="daytag rest">休</text>
+							<text v-else class="daycount">{{ day.count }} 场 · {{ day.hours }}h</text>
+						</view>
+					</view>
+
+					<view v-for="p in day.plans" :key="p.id" class="pcard" :class="statusClass(p.status)">
+						<view class="pcard-rail" :class="statusClass(p.status)"></view>
+						<view class="pcard-body">
+							<view class="pcard-head">
+								<text class="ptime">{{ p.start_time }} - {{ p.end_time }}</text>
+								<text class="pstatus" :class="statusClass(p.status)">{{ p.status_label }}</text>
+							</view>
+
+							<text class="ptopic">{{ p.topic || '未命名场次' }}</text>
+
+							<view class="pmeta">
+								<view v-if="p.room" class="pmeta-item">
+									<text class="pmeta-tag">间</text>
+									<text class="pmeta-txt">{{ p.room }}</text>
+								</view>
+								<view v-if="p.role" class="pmeta-item">
+									<text class="pmeta-tag">岗</text>
+									<text class="pmeta-txt">{{ p.role }}</text>
+								</view>
+								<view v-if="p.cover_status" class="pmeta-item warn">
+									<text class="pmeta-tag">替</text>
+									<text class="pmeta-txt">{{ p.cover_status_label }}</text>
+								</view>
+							</view>
+
+							<view class="pflags">
+								<text class="flag" :class="confirmClass(p)">{{ p.confirm_status_label }}</text>
+								<text v-if="p.swap_pending" class="flag flag-pending">换班待审</text>
+								<text v-if="p.leave_pending" class="flag flag-pending">请假待审</text>
+							</view>
+
+							<view class="pactions">
+								<view v-if="p.confirm_status === 0 && !p.is_past" class="pbtn primary" @click="doConfirm(p, 1)">
+									确认排班
+								</view>
+								<view v-if="p.confirm_status === 0 && !p.is_past" class="pbtn ghost" @click="doReject(p)">
+									拒接
+								</view>
+								<view v-if="!p.swap_pending && !p.is_past" class="pbtn ghost" @click="goSwap(p)">
+									换班
+								</view>
+								<view v-if="!p.leave_pending && !p.is_past" class="pbtn ghost" @click="goLeave(p)">
+									请假
+								</view>
+								<view class="pbtn text" @click="goRequests">申请记录 ›</view>
+							</view>
+						</view>
+					</view>
+				</view>
+			</view>
+
+			<view class="footer-tip">排班由运营编排，如需调整请发起换班或请假申请</view>
+		</scroll-view>
+
+		<!-- ===== 底部四 Tab ===== -->
+		<gf-tabbar active="schedule" />
+	</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import { getMySchedules, getMyNotifications, confirmMyPlan } from '@/api/index'
+	import { getScheduleExtra } from '@/api/mp'
+	import { goBack as navBack } from '@/utils/nav'
+	import GfTabbar from '@/components/gf-tabbar/gf-tabbar.uvue'
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+import { useShare } from '@/composables/useShare'
+const { copyCurrentPageUrl } = useShare({ registerHooks: true })
+
+const loading = ref(false)
+
+const errorMsg = ref('')
+
+const anchorDate = ref('')
+
+const view = ref('week')
+
+const days = ref([])
+
+const summary = ref({ count: 0, hours: 0, need_confirm: 0, unconfirmed: 0 })
+
+const startDate = ref('')
+
+const endDate = ref('')
+
+const unread = ref(0)
+
+const extra = ref({ swapInvite: null, leaderPending: 0 })
+
+const rangeText = computed(() => {
+				if (!startDate.value) return ''
+				return startDate.value.slice(5) + ' ~ ' + endDate.value.slice(5)
+			})
+
+const monthLabel = computed(() => {
+				if (!startDate.value) return ''
+				return startDate.value.slice(0, 7) + ' 周视图'
+			})
+
+function fmt(d) {
+				const y = d.getFullYear()
+				const m = String(d.getMonth() + 1).padStart(2, '0')
+				const day = String(d.getDate()).padStart(2, '0')
+				return y + '-' + m + '-' + day
+			}
+
+async function load() {
+				loading.value = true
+				errorMsg.value = ''
+				try {
+					const res = await getMySchedules({ view: view.value, date: anchorDate.value })
+					days.value = (res.days || []).filter((d) => d.count > 0 || d.is_today)
+					summary.value = res.summary || { count: 0, hours: 0, need_confirm: 0 }
+					startDate.value = res.start_date
+					endDate.value = res.end_date
+				} catch (e) {
+					errorMsg.value = e.message || '加载失败'
+				} finally {
+					loading.value = false
+				}
+			}
+
+async function loadUnread() {
+				try {
+					const res = await getMyNotifications({ page: 1, pageSize: 1, status: 0 })
+					unread.value = res.unread || 0
+				} catch (e) {
+					unread.value = 0
+				}
+			}
+
+async function loadExtra() {
+				try {
+					extra.value = await getScheduleExtra()
+				} catch (e) {
+
+				}
+			}
+
+function shiftWeek(step) {
+				const d = new Date(anchorDate.value + 'T00:00:00')
+				d.setDate(d.getDate() + step * 7)
+				anchorDate.value = fmt(d)
+				load()
+			}
+
+function statusClass(s) {
+				if (s === 4) return 'off'
+				if (s === 3) return 'done'
+				if (s === 2) return 'ok'
+				return ''
+			}
+
+function confirmClass(p) {
+				if (p.confirm_status === 1) return 'flag-ok'
+				if (p.confirm_status === 2) return 'flag-bad'
+				return 'flag-warn'
+			}
+
+function doConfirm(p, action) {
+				uni.showModal({
+					title: '确认排班',
+					content: '确认 ' + p.plan_date + ' ' + p.start_time + '-' + p.end_time + ' 的排班？',
+					success: async (r) => {
+						if (!r.confirm) return
+						try {
+							await confirmMyPlan({ plan_id: p.id, action })
+							uni.showToast({ title: '已确认', icon: 'success' })
+							load()
+						} catch (e) {
+
+						}
+					}
+				})
+			}
+
+function doReject(p) {
+				uni.showModal({
+					title: '拒接排班',
+					editable: true,
+					placeholderText: '请填写拒接原因（必填）',
+					success: async (r) => {
+						if (!r.confirm) return
+						const reason = (r.content || '').trim()
+						if (!reason) {
+							uni.showToast({ title: '请填写原因', icon: 'none' })
+							return
+						}
+						try {
+							await confirmMyPlan({ plan_id: p.id, action: 2, reject_reason: reason })
+							uni.showToast({ title: '已提交拒接', icon: 'none' })
+							load()
+						} catch (e) {}
+					}
+				})
+			}
+
+function goSwap(p) {
+				uni.navigateTo({
+					url: '/pages/swap-apply/index?plan_id=' + p.id + '&date=' + p.plan_date
+				})
+			}
+
+function goLeave(p) {
+				uni.navigateTo({
+					url: '/pages/leave-apply/index?plan_ids=' + p.id + '&date=' + p.plan_date
+				})
+			}
+
+function goRequests() {
+				uni.navigateTo({ url: '/pages/my-requests/index' })
+			}
+
+function goGrab() {
+				uni.navigateTo({ url: '/pages/grab-list/index' })
+			}
+
+function goNotice() {
+				uni.navigateTo({ url: '/pages/my-notifications/index' })
+			}
+
+function goBack() {
+
+				navBack()
+			}
+
+onLoad(() => {
+			anchorDate.value = fmt(new Date())
+			load()
+		})
+
+onShow(() => {
+			loadUnread()
+			loadExtra()
+		})
+
+onPullDownRefresh(() => {
+			load().then(() => uni.stopPullDownRefresh())
+		})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../styles/guofeng-vars.scss';
+.page {
+	height: 100vh;
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+}
+
+/* ===== 顶栏右侧 ===== */
+.topbar-actions {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	flex-shrink: 0;
+}
+
+.topbar-action {
+	position: relative;
+	padding: 4px 9px;
+	border: 0.5px solid $gf-line;
+	border-radius: 4px;
+	background: rgba(255, 253, 247, 0.9);
+}
+
+.topbar-action-text {
+	font-size: 11px;
+	color: $gf-ink-2;
+	letter-spacing: 0.5px;
+}
+
+.topbar-badge {
+	position: absolute;
+	top: -5px;
+	right: -5px;
+	min-width: 15px;
+	height: 15px;
+	line-height: 15px;
+	padding: 0 3px;
+	border-radius: 15px;
+	background: $gf-cinnabar;
+	color: #fdf6e6;
+	font-size: 9px;
+	text-align: center;
+}
+
+/* ===== 上播签到入口 ===== */
+.checkin-bar {
+	flex-shrink: 0;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 8px 14px 1px;
+	padding: 9px 10px;
+	border-radius: 8px;
+	background: linear-gradient(120deg, #b23a2e 0%, #8f2d24 100%);
+	border: 0.5px solid $gf-gold;
+	box-shadow: 0 4px 10px rgba(178, 58, 46, 0.22);
+	position: relative;
+	overflow: hidden;
+}
+
+.checkin-bar::after {
+	/* 右上角鎏金光晕，替代祥云点缀 */
+	content: '';
+	position: absolute;
+	right: -20px;
+	top: -30px;
+	width: 100px;
+	height: 100px;
+	border-radius: 50%;
+	background: radial-gradient(circle, rgba(232, 199, 122, 0.35) 0%, rgba(232, 199, 122, 0) 70%);
+}
+
+.checkin-seal {
+	width: 30px;
+	height: 30px;
+	line-height: 27px;
+	text-align: center;
+	border: 1px solid rgba(253, 246, 230, 0.85);
+	border-radius: 3px;
+	color: #fdf6e6;
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	font-size: 15px;
+	font-weight: 700;
+	flex-shrink: 0;
+	background: rgba(253, 246, 230, 0.08);
+}
+
+.checkin-main {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	z-index: 1;
+}
+
+.checkin-title {
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	font-size: 15.5px;
+	font-weight: 700;
+	color: #fdf6e6;
+	letter-spacing: 2px;
+}
+
+.checkin-sub {
+	font-size: 9.5px;
+	color: rgba(253, 246, 230, 0.82);
+	letter-spacing: 0.5px;
+}
+
+.checkin-go {
+	flex-shrink: 0;
+	font-size: 10.5px;
+	color: #f0dcb4;
+	letter-spacing: 0.5px;
+	z-index: 1;
+}
+
+/* ===== 周切换 ===== */
+.weekwrap {
+	flex-shrink: 0;
+	padding: 9px 14px 4px;
+}
+
+.weekbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 7px;
+}
+
+.week-nav {
+	width: 28px;
+	height: 28px;
+	line-height: 25px;
+	text-align: center;
+	font-size: 17px;
+	color: $gf-ink-2;
+	border: 0.5px solid $gf-line-soft;
+	border-radius: 50%;
+	background: rgba(255, 253, 247, 0.7);
+}
+
+.week-center {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.week-range {
+	font-size: 14px;
+	color: $gf-ink;
+	font-weight: 700;
+	letter-spacing: 0.5px;
+}
+
+.week-sub {
+	margin-top: 1px;
+	font-size: 9.5px;
+	color: $gf-ink-3;
+	letter-spacing: 0.5px;
+}
+
+/* ===== 周日期轴 ===== */
+.dateaxis {
+	white-space: nowrap;
+	width: 100%;
+}
+
+.axis-inner {
+	display: inline-flex;
+	gap: 6px;
+	padding: 1px 1px 3px;
+}
+
+.axis-cell {
+	position: relative;
+	width: 44px;
+	padding: 6px 0 7px;
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 3px;
+	border: 0.5px solid $gf-line-soft;
+	border-radius: 6px;
+	background: rgba(255, 253, 247, 0.72);
+}
+
+.axis-cell.on {
+	border-color: $gf-cinnabar;
+	background: rgba(178, 58, 46, 0.06);
+}
+
+.axis-week {
+	font-size: 9.5px;
+	color: $gf-ink-3;
+	letter-spacing: 0.5px;
+}
+
+.axis-date {
+	font-size: 12px;
+	color: $gf-ink;
+	font-weight: 700;
+}
+
+.axis-cell.on .axis-date {
+	color: $gf-cinnabar;
+}
+
+.axis-seal {
+	width: 18px;
+	height: 18px;
+	line-height: 16px;
+	text-align: center;
+	border: 1px solid $gf-cinnabar;
+	border-radius: 2px;
+	color: $gf-cinnabar;
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	font-size: 9.5px;
+	font-weight: 700;
+	background: rgba(178, 58, 46, 0.08);
+}
+
+.axis-dot {
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: $gf-gold;
+}
+
+.axis-dot.empty {
+	background: rgba(140, 130, 116, 0.35);
+}
+
+/* ===== 滚动区 ===== */
+.body {
+	flex: 1;
+	overflow: hidden;
+	padding: 9px 14px 0;
+}
+
+/* ===== 开播提醒 ===== */
+.notice {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	padding: 11px 11px;
+	margin-bottom: 9px;
+	border: 0.5px solid rgba(178, 58, 46, 0.28);
+	border-radius: 8px;
+	background: linear-gradient(180deg, #fdf5ea 0%, #f8ebd8 100%);
+	box-shadow: 0 3px 8px rgba(178, 58, 46, 0.07);
+}
+
+.notice-seal {
+	width: 37px;
+	height: 37px;
+	border: 1px solid $gf-cinnabar;
+	border-radius: 4px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: $gf-cinnabar;
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0;
+	line-height: 1.15;
+	text-align: center;
+	background: rgba(178, 58, 46, 0.05);
+	flex-shrink: 0;
+}
+
+.notice-main {
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.notice-title {
+	font-size: 13.5px;
+	font-weight: 700;
+	color: $gf-ink;
+	letter-spacing: 0.5px;
+}
+
+.notice-desc {
+	font-size: 10.5px;
+	color: $gf-ink-2;
+	line-height: 1.5;
+}
+
+/* ===== 汇总 ===== */
+.summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-around;
+	padding: 10px 5px;
+	margin-bottom: 11px;
+	border-top: 0.5px solid $gf-line-soft;
+	border-bottom: 0.5px solid $gf-line-soft;
+}
+
+.summary-item {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	flex: 1;
+}
+
+.summary-divider {
+	width: 0.5px;
+	height: 23px;
+	background: $gf-line-soft;
+}
+
+.summary-value {
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	font-size: 20px;
+	font-weight: 700;
+	color: $gf-ink;
+	line-height: 1;
+}
+
+.summary-value.warn {
+	color: $gf-cinnabar;
+}
+
+.summary-label {
+	font-size: 10px;
+	color: $gf-ink-3;
+	letter-spacing: 1px;
+}
+
+/* ===== 时间轴 ===== */
+.daylist {
+	padding-bottom: 5px;
+}
+
+.dayblock {
+	position: relative;
+}
+
+.dayhead {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 3px 0 7px;
+}
+
+.rail {
+	width: 10px;
+	display: flex;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
+.rail-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: $gf-gold;
+	box-shadow: 0 0 0 2px rgba(201, 162, 75, 0.16);
+}
+
+.rail-dot.today {
+	background: $gf-cinnabar;
+	box-shadow: 0 0 0 2px rgba(178, 58, 46, 0.16);
+}
+
+.dayhead-main {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: 1;
+}
+
+.daydate {
+	font-size: 13.5px;
+	font-weight: 700;
+	color: $gf-ink;
+	letter-spacing: 0.5px;
+}
+
+.dayweek {
+	font-size: 10.5px;
+	color: $gf-ink-3;
+}
+
+.daytag {
+	height: 17px;
+	line-height: 15px;
+	padding: 0 5px;
+	border-radius: 2px;
+	font-size: 9px;
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	font-weight: 700;
+}
+
+.daytag.today {
+	color: #fdf6e6;
+	background: $gf-cinnabar;
+	border: 0.5px solid $gf-cinnabar;
+}
+
+.daytag.rest {
+	color: $gf-ink-3;
+	border: 0.5px solid rgba(140, 130, 116, 0.4);
+}
+
+.daycount {
+	margin-left: auto;
+	font-size: 10px;
+	color: $gf-ink-3;
+}
+
+/* ===== 场次卡片 ===== */
+.pcard {
+	position: relative;
+	display: flex;
+	margin: 0 0 9px 10px;
+	background: $gf-card;
+	border: 0.5px solid $gf-line-soft;
+	border-radius: 8px;
+	overflow: hidden;
+	box-shadow: 0 2.5px 7px rgba(26, 24, 21, 0.045);
+}
+
+.pcard-rail {
+	width: 4px;
+	flex-shrink: 0;
+	background: rgba(140, 130, 116, 0.35);
+}
+
+.pcard-rail.ok {
+	background: $gf-gold;
+}
+
+.pcard-rail.done {
+	background: $gf-indigo;
+}
+
+.pcard-rail.off {
+	background: rgba(140, 130, 116, 0.3);
+}
+
+.pcard-body {
+	flex: 1;
+	padding: 10px 11px 9px;
+	min-width: 0;
+}
+
+.pcard-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	margin-bottom: 4px;
+}
+
+.ptime {
+	font-size: 12.5px;
+	font-weight: 700;
+	color: $gf-ink;
+	letter-spacing: 0.5px;
+}
+
+.pstatus {
+	height: 17px;
+	line-height: 16px;
+	padding: 0 6px;
+	border-radius: 2px;
+	font-size: 9px;
+	border: 0.5px solid $gf-line;
+	color: $gf-ink-2;
+	background: rgba(201, 162, 75, 0.08);
+}
+
+.pstatus.ok {
+	color: #8a6a1f;
+	border-color: rgba(201, 162, 75, 0.55);
+	background: rgba(201, 162, 75, 0.14);
+}
+
+.pstatus.done {
+	color: $gf-indigo;
+	border-color: rgba(58, 74, 82, 0.35);
+	background: rgba(58, 74, 82, 0.08);
+}
+
+.pstatus.off {
+	color: $gf-ink-3;
+	border-color: rgba(140, 130, 116, 0.35);
+	background: rgba(140, 130, 116, 0.08);
+}
+
+.ptopic {
+	display: block;
+	font-size: 13.5px;
+	color: $gf-ink;
+	font-weight: 700;
+	line-height: 1.45;
+	margin-bottom: 5px;
+}
+
+.pcard.off .ptopic {
+	color: $gf-ink-3;
+	text-decoration: line-through;
+}
+
+.pmeta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 5px 8px;
+	margin-bottom: 5px;
+}
+
+.pmeta-item {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+}
+
+.pmeta-tag {
+	width: 14px;
+	height: 14px;
+	line-height: 13px;
+	text-align: center;
+	border: 0.5px solid $gf-line;
+	border-radius: 1.5px;
+	font-size: 8.5px;
+	color: #8a6a1f;
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	background: rgba(201, 162, 75, 0.08);
+}
+
+.pmeta-txt {
+	font-size: 10.5px;
+	color: $gf-ink-2;
+}
+
+.pmeta-item.warn .pmeta-tag {
+	color: $gf-cinnabar;
+	border-color: rgba(178, 58, 46, 0.4);
+	background: rgba(178, 58, 46, 0.06);
+}
+
+.pmeta-item.warn .pmeta-txt {
+	color: $gf-cinnabar;
+}
+
+/* ===== 确认状态 ===== */
+.pflags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-bottom: 7px;
+}
+
+.flag {
+	height: 17px;
+	line-height: 16px;
+	padding: 0 6px;
+	border-radius: 2px;
+	font-size: 9px;
+	border: 0.5px solid transparent;
+}
+
+.flag-ok {
+	color: #2f6a52;
+	background: rgba(58, 106, 82, 0.08);
+	border-color: rgba(58, 106, 82, 0.3);
+}
+
+.flag-warn {
+	color: $gf-cinnabar;
+	background: rgba(178, 58, 46, 0.08);
+	border-color: rgba(178, 58, 46, 0.32);
+}
+
+.flag-bad {
+	color: #7a3b32;
+	background: rgba(122, 59, 50, 0.1);
+	border-color: rgba(122, 59, 50, 0.3);
+}
+
+.flag-pending {
+	color: #8a6a1f;
+	background: rgba(201, 162, 75, 0.12);
+	border-color: rgba(201, 162, 75, 0.45);
+}
+
+/* ===== 操作按钮 ===== */
+.pactions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding-top: 7px;
+	border-top: 0.5px dashed $gf-line-soft;
+}
+
+.pbtn {
+	height: 29px;
+	line-height: 28px;
+	padding: 0 11px;
+	border-radius: 4px;
+	font-size: 11px;
+	letter-spacing: 0.5px;
+	border: 0.5px solid transparent;
+}
+
+.pbtn.primary {
+	background: linear-gradient(180deg, #c0463a 0%, $gf-cinnabar 100%);
+	color: #fdf6e6;
+	border-color: $gf-gold;
+	font-weight: 700;
+}
+
+.pbtn.ghost {
+	border-color: $gf-line;
+	color: $gf-ink-2;
+	background: rgba(255, 253, 247, 0.9);
+}
+
+.pbtn.text {
+	margin-left: auto;
+	border: none;
+	background: transparent;
+	color: #8a6a1f;
+	padding: 0 2px;
+}
+
+.retry-btn {
+	margin-top: 10px;
+	height: 30px;
+	line-height: 29px;
+	padding: 0 15px;
+	border: 0.5px solid $gf-cinnabar;
+	border-radius: 4px;
+	color: $gf-cinnabar;
+	font-size: 11.5px;
+}
+
+.footer-tip {
+	margin: 13px 5px 20px;
+	text-align: center;
+	font-size: 10px;
+	color: $gf-ink-3;
+	line-height: 1.6;
+	letter-spacing: 0.5px;
+}
+
+/* ===== 换班邀请 / 本组确认入口 ===== */
+.extra-bar {
+	flex-shrink: 0;
+	margin: 6px 14px 0;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+.extra-item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 10px;
+	border-radius: 7px;
+	background: rgba(255, 253, 247, 0.94);
+	border: 0.5px solid rgba(178, 58, 46, 0.28);
+}
+
+.extra-item.gold {
+	border-color: rgba(201, 162, 75, 0.45);
+}
+
+.extra-seal {
+	width: 28px;
+	height: 28px;
+	line-height: 27px;
+	text-align: center;
+	border-radius: 5px;
+	font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+	font-size: 13px;
+	font-weight: 700;
+	color: $gf-cinnabar;
+	background: rgba(178, 58, 46, 0.08);
+	border: 0.5px solid rgba(178, 58, 46, 0.24);
+	flex-shrink: 0;
+}
+
+.extra-item.gold .extra-seal {
+	color: #8a6a1f;
+	background: rgba(201, 162, 75, 0.14);
+	border-color: rgba(201, 162, 75, 0.4);
+}
+
+.extra-main {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+}
+
+.extra-t {
+	font-size: 12px;
+	font-weight: 600;
+	color: $gf-ink;
+}
+
+.extra-d {
+	font-size: 9.5px;
+	color: $gf-ink-3;
+}
+
+.extra-go {
+	font-size: 10.5px;
+	color: $gf-cinnabar;
+	flex-shrink: 0;
+}
+</style>

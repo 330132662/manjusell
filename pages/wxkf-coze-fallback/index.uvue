@@ -1,0 +1,426 @@
+﻿<template>
+	<page-shell>
+	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
+		<view class="gf-topbar">
+			<view class="gf-back" @click="goBack">‹</view>
+			<view class="gf-topbar-mid">
+				<text class="gf-title">扣子答不出 · 触发人工</text>
+				<text class="gf-subtitle">安抚文案关联 · 可导出对话</text>
+			</view>
+			<view class="topbar-holder"></view>
+		</view>
+
+		<view class="filter-box">
+			<view class="filter-row">
+				<input class="gf-input" v-model="form.visitor" placeholder="external_userid 或昵称" placeholder-class="ph" @confirm="handleSearch" />
+				<input class="gf-input" v-model="form.keyword" placeholder="访客提问包含" placeholder-class="ph" @confirm="handleSearch" />
+				<view class="gf-btn gf-btn-primary search-btn" :class="{ disabled: loading }" @click="handleSearch">{{ loading ? '搜' : '搜索' }}</view>
+			</view>
+			<view class="filter-row">
+				<picker mode="selector" :range="accountLabels" :value="accountIndex" @change="onAccountPick">
+					<view class="gf-input account-pick">{{ accountLabel || '全部客服账号' }}</view>
+				</picker>
+				<view class="gf-btn gf-btn-ghost small-btn" @click="reset">重置</view>
+			</view>
+			<view class="filter-row">
+				<input class="gf-input" v-model="form.start_time" placeholder="开始 YYYY-MM-DD" placeholder-class="ph" />
+				<input class="gf-input" v-model="form.end_time" placeholder="结束 YYYY-MM-DD" placeholder-class="ph" />
+			</view>
+		</view>
+
+		<scroll-view scroll-y class="gf-scroll">
+			<view class="gf-pad">
+				<view v-if="loadError" class="gf-notice red">
+					<text class="gf-notice-main">列表加载失败：{{ loadError }}。请确认后端已重新构建部署，或稍后重试。</text>
+					<text class="retry-link" @click="fetchData">重试</text>
+				</view>
+
+				<view v-if="!loading" class="stat-row">
+					<view class="stat-card"><text class="stat-value blue">{{ total }}</text><text class="stat-label">本次查询</text></view>
+					<view class="stat-card"><text class="stat-value red">{{ fallbackCount }}</text><text class="stat-label">本页扣子答不出</text></view>
+					<view class="stat-card"><text class="stat-value green">{{ repliedCount }}</text><text class="stat-label">本页已关联安抚</text></view>
+				</view>
+
+				<view v-if="loading && !items.length" class="gf-state"><text class="gf-state-text">加载中…</text></view>
+				<view v-else-if="!items.length && !loadError" class="gf-state">
+					<text class="gf-state-ico">🔍</text>
+					<text class="gf-state-text">没有符合条件的记录</text>
+					<view class="gf-btn gf-btn-ghost" @click="reset">清空筛选条件</view>
+				</view>
+				<view v-else>
+					<view class="sort-bar">
+						<text class="sort-label">排序</text>
+						<view class="sort-btn" :class="{ on: sort_by === 'created_at' }" @click="sortBy('created_at')">提问时间</view>
+						<view class="sort-btn" :class="{ on: sort_by === 'id' }" @click="sortBy('id')">消息 ID</view>
+						<view class="sort-btn" @click="toggleOrder">{{ sort_order === 'desc' ? '降序 ↓' : '升序 ↑' }}</view>
+					</view>
+					<view v-for="it in items" :key="it.id" class="gf-card list-card">
+						<view class="card-top">
+							<text class="msg-id">#{{ it.id }}</text>
+							<text v-if="it.fallback_type === 'coze-fallback'" class="gf-tag gf-tag-red">扣子答不出</text>
+							<text v-else-if="it.fallback_type === 'coze-fallback-hint'" class="gf-tag gf-tag-gold">引导签收</text>
+							<text v-else-if="it.reply_intent" class="gf-tag gf-tag-ink">{{ it.reply_intent }}</text>
+							<text class="card-time">{{ shortTime(it.created_at) }}</text>
+						</view>
+						<text class="visitor" @click="filterByVisitor(it)">{{ it.nickname || shortId(it.external_userid) || '未知访客' }}</text>
+						<text v-if="it.open_kfid_label" class="account-label">{{ it.open_kfid_label }}</text>
+						<view class="block">
+							<text class="block-label">访客提问</text>
+							<text class="block-text">{{ it.question_preview || '-' }}</text>
+						</view>
+						<view class="block">
+							<text class="block-label">AI 安抚文案</text>
+							<text v-if="it.has_reply" class="block-text">{{ it.reply_preview || '-' }}</text>
+							<text v-else class="no-reply">无安抚文案</text>
+						</view>
+						<view class="card-acts">
+							<view class="mini-btn" @click="openDetail(it)">详情</view>
+							<view class="mini-btn" @click="filterByVisitor(it)">按访客筛选</view>
+						</view>
+					</view>
+					<view class="pager">
+						<view class="pager-btn" :class="{ disabled: page <= 1 }" @click="changePage(page - 1)">上一页</view>
+						<text class="pager-text">{{ page }} / {{ totalPages }}</text>
+						<view class="pager-btn" :class="{ disabled: page * pageSize >= total }" @click="changePage(page + 1)">下一页</view>
+					</view>
+					<view class="gf-btn gf-btn-ghost full-btn" :class="{ disabled: exporting }" @click="exportTxt">
+						{{ exporting ? '导出中…' : '导出对话 TXT' }}
+					</view>
+				</view>
+			</view>
+		</scroll-view>
+
+		<!-- 详情弹层 -->
+		<view v-if="detailVisible" class="gf-mask" @click="detailVisible = false">
+			<view class="gf-sheet sheet-wide" @click.stop>
+				<view class="gf-sheet-hd"><text>触发人工详情</text><text class="gf-sheet-x" @click="detailVisible = false">✕</text></view>
+				<scroll-view scroll-y class="gf-sheet-bd">
+					<view v-for="row in detailRows" :key="row.label" class="detail-row">
+						<text class="detail-label">{{ row.label }}</text>
+						<text class="detail-value">{{ row.value || '-' }}</text>
+					</view>
+					<view class="detail-block">
+						<text class="block-label">访客提问</text>
+						<text class="block-text">{{ current.question || '（无正文）' }}</text>
+					</view>
+					<view class="detail-block reply-block">
+						<view class="reply-head">
+							<text class="block-label">扣子回复 / 安抚文案</text>
+							<text v-if="current.reply_at" class="reply-at">{{ current.reply_at }}</text>
+						</view>
+						<text v-if="current.has_reply" class="block-text">{{ current.reply_content || '-' }}</text>
+						<view v-else class="gf-notice">
+							<text class="gf-notice-main">未找到关联的安抚文案回复行。可在「访客消息」列表按 id 进一步排查。</text>
+						</view>
+					</view>
+				</scroll-view>
+				<view class="gf-sheet-ft detail-ft">
+					<view class="gf-btn gf-btn-ghost" @click="copyText(current.question)">复制提问</view>
+					<view v-if="current.reply_content" class="gf-btn gf-btn-ghost" @click="copyText(current.reply_content)">复制安抚文案</view>
+					<view class="gf-btn gf-btn-primary" @click="filterByVisitor(current)">按此访客筛选</view>
+				</view>
+			</view>
+		</view>
+	</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import { getCozeFallbackList, getMessageList } from '@/api/wxkf'
+	import { backToEntry } from '@/utils/auth'
+
+	function emptyForm() {
+		return { visitor: '', open_kfid: '', keyword: '', start_time: '', end_time: '' }
+	}
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+import { useShare } from '@/composables/useShare'
+const { copyCurrentPageUrl } = useShare({ registerHooks: true })
+
+const form = ref(emptyForm())
+
+const accountOptions = ref([{ value: '', label: '全部客服账号' }])
+
+const items = ref([])
+
+const total = ref(0)
+
+const page = ref(1)
+
+const pageSize = ref(20)
+
+const sort_by = ref('created_at')
+
+const sort_order = ref('desc')
+
+const loading = ref(false)
+
+const loadError = ref('')
+
+const exporting = ref(false)
+
+const detailVisible = ref(false)
+
+const current = ref({})
+
+const totalPages = computed(() => { return Math.max(1, Math.ceil(total.value / pageSize.value)) })
+
+const accountLabels = computed(() => { return accountOptions.value.map((o) => o.label) })
+
+const accountIndex = computed(() => {
+				const i = accountOptions.value.findIndex((o) => o.value === form.value.open_kfid)
+				return i < 0 ? 0 : i
+			})
+
+const accountLabel = computed(() => {
+				const o = accountOptions.value.find((x) => x.value === form.value.open_kfid)
+				return o ? o.label : ''
+			})
+
+const fallbackCount = computed(() => { return items.value.filter((it) => it.fallback_type === 'coze-fallback').length })
+
+const repliedCount = computed(() => { return items.value.filter((it) => !!it.has_reply).length })
+
+const detailRows = computed(() => {
+				const c = current.value || {}
+				return [
+					{ label: '消息 ID', value: c.id },
+					{ label: '提问时间', value: c.created_at },
+					{ label: '访客', value: (c.nickname || '未建档访客') + ' / ' + (c.external_userid || '-') },
+					{ label: 'union_id', value: c.union_id },
+					{ label: '客服账号', value: (c.open_kfid_label || '-') + ' / ' + (c.open_kfid || '-') },
+					{ label: 'trace_id', value: c.trace_id }
+				]
+			})
+
+function goBack() { backToEntry() }
+
+function copyText(text) {
+				if (!text) return
+				uni.setClipboardData({
+					data: String(text),
+					success: () => uni.showToast({ title: '已复制', icon: 'none' }),
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
+				})
+			}
+
+function shortId(id) {
+				const s = String(id || '')
+				return s.length > 18 ? s.slice(0, 10) + '…' + s.slice(-6) : s
+			}
+
+function shortTime(t) { return t ? String(t).slice(5, 16) : '' }
+
+function onAccountPick(e) {
+				const o = accountOptions.value[Number(e.detail.value)]
+				form.value.open_kfid = o ? o.value : ''
+			}
+
+async function loadOptions() {
+				try {
+					const d = await getMessageList({ page: 1, pageSize: 1, with_options: 1 })
+					const opts = (d && d.options && d.options.open_kfids) || []
+					accountOptions.value = [{ value: '', label: '全部客服账号' }].concat(
+						opts.map((o) => ({ value: String(o.value), label: String(o.label) }))
+					)
+				} catch (e) {
+
+				}
+			}
+
+function params() {
+				const f = form.value
+				return {
+					visitor: (f.visitor || '').trim() || undefined,
+					open_kfid: (f.open_kfid || '').trim() || undefined,
+					keyword: (f.keyword || '').trim() || undefined,
+					start_time: (f.start_time || '').trim() || undefined,
+					end_time: (f.end_time || '').trim() || undefined
+				}
+			}
+
+function validateRange() {
+				const f = form.value
+				const re = /^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?$/
+				for (const k of ['start_time', 'end_time']) {
+					const v = (f[k] || '').trim()
+					if (v && !re.test(v)) {
+						uni.showToast({ title: k === 'start_time' ? '开始时间格式不正确' : '结束时间格式不正确', icon: 'none' })
+						return false
+					}
+				}
+				if (f.start_time && f.end_time && String(f.start_time) > String(f.end_time)) {
+					uni.showToast({ title: '开始时间不能晚于结束时间', icon: 'none' })
+					return false
+				}
+				return true
+			}
+
+async function fetchData() {
+				if (!validateRange()) return
+				loading.value = true
+				loadError.value = ''
+				try {
+					const d = await getCozeFallbackList(Object.assign({}, params(), {
+						page: page.value, pageSize: pageSize.value,
+						sort_by: sort_by.value, sort_order: sort_order.value
+					}))
+					items.value = (d && d.items) || []
+					total.value = Number(d && d.total) || 0
+					page.value = Number(d && d.page) || page.value
+				} catch (e) {
+					items.value = []
+					total.value = 0
+					loadError.value = (e && e.message) || '接口请求失败'
+				} finally {
+					loading.value = false
+				}
+			}
+
+function handleSearch() { page.value = 1; fetchData() }
+
+function reset() { form.value = emptyForm(); page.value = 1; sort_by.value = 'created_at'; sort_order.value = 'desc'; fetchData() }
+
+function sortBy(field) {
+				if (sort_by.value === field) sort_order.value = sort_order.value === 'desc' ? 'asc' : 'desc'
+				else { sort_by.value = field; sort_order.value = 'desc' }
+				page.value = 1
+				fetchData()
+			}
+
+function toggleOrder() { sort_order.value = sort_order.value === 'desc' ? 'asc' : 'desc'; page.value = 1; fetchData() }
+
+function changePage(p) {
+				if (p < 1 || p > totalPages.value || p === page.value) return
+				page.value = p
+				fetchData()
+			}
+
+function openDetail(it) { current.value = it; detailVisible.value = true }
+
+function filterByVisitor(it) {
+				const ext = it && it.external_userid
+				if (!ext) { uni.showToast({ title: '该记录没有 external_userid，无法按访客筛选', icon: 'none' }); return }
+				form.value.visitor = ext
+				detailVisible.value = false
+				page.value = 1
+				fetchData()
+				uni.showToast({ title: '已按该访客筛选', icon: 'none' })
+			}
+
+async function exportTxt() {
+				if (exporting.value) return
+				exporting.value = true
+				try {
+					const first = await getCozeFallbackList(Object.assign({}, params(), {
+						page: 1, pageSize: 100, sort_by: sort_by.value, sort_order: sort_order.value
+					}))
+					const total = Number(first && first.total) || 0
+					let all = (first && first.items) || []
+					for (let p = 2; p <= Math.ceil(total / 100); p++) {
+						const d = await getCozeFallbackList(Object.assign({}, params(), {
+							page: p, pageSize: 100, sort_by: sort_by.value, sort_order: sort_order.value
+						}))
+						all = all.concat((d && d.items) || [])
+					}
+					if (!all.length) { uni.showToast({ title: '没有可导出的数据，请先调整筛选条件', icon: 'none' }); return }
+					const text = all.map((it) => JSON.stringify({
+						user: String(it.question || '').trim(),
+						assistant: String(it.reply_content || '').trim(),
+						time: it.created_at || ''
+					})).join('\n')
+					uni.setClipboardData({
+						data: text,
+						success: () => uni.showToast({ title: '已复制 ' + all.length + ' 条对话到剪贴板', icon: 'none' }),
+						fail: (err) => {
+							uni.showToast({
+								title: "" + err.errMsg,
+								icon: "none"
+							})
+						}
+					})
+				} catch (e) {
+					uni.showToast({ title: '导出失败：' + ((e && e.message) || '未知错误'), icon: 'none' })
+				} finally {
+					exporting.value = false
+				}
+			}
+
+onLoad(() => {
+			loadOptions()
+			fetchData()
+		})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../styles/guofeng-vars.scss';
+
+	.page { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+	.topbar-holder { width: 32px; }
+	.ph { color: $gf-ink-3; }
+	.disabled { opacity: 0.45; }
+	.retry-link { color: $gf-cinnabar; font-size: 10.5px; text-decoration: underline; }
+	.search-btn { padding: 0 11px; height: 36px; line-height: 36px; font-size: 11.5px; }
+	.small-btn { padding: 0 10px; height: 32px; line-height: 32px; font-size: 10.5px; }
+
+	.filter-box { flex-shrink: 0; padding: 8px 12px; border-bottom: 0.5px solid $gf-line-soft; background: $gf-card; }
+	.filter-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+	.filter-row .gf-input { flex: 1; min-width: 0; height: 36px; padding: 0 8px; font-size: 11.5px; }
+	.account-pick { line-height: 35px; }
+
+	.stat-row { display: flex; gap: 6px; margin-bottom: 10px; }
+	.stat-card {
+		flex: 1; padding: 9px 5px; text-align: center;
+		background: $gf-card; border: 0.5px solid $gf-line; border-radius: 6px;
+	}
+	.stat-value { display: block; font-size: 19px; font-weight: 700; line-height: 1.2; }
+	.stat-value.blue { color: #165DFF; }
+	.stat-value.red { color: $gf-cinnabar; }
+	.stat-value.green { color: #00B42A; }
+	.stat-label { display: block; margin-top: 4px; font-size: 10px; color: $gf-ink-3; }
+
+	.sort-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+	.sort-label { font-size: 10.5px; color: $gf-ink-3; }
+	.sort-btn { padding: 4px 8px; font-size: 10px; color: $gf-ink-2; border: 0.5px solid $gf-line; border-radius: 4px; }
+	.sort-btn.on { color: #fdf6e6; background: $gf-cinnabar; border-color: $gf-gold; }
+
+	.list-card { margin-bottom: 8px; padding: 10px; }
+	.card-top { display: flex; align-items: center; gap: 5px; }
+	.msg-id { font-size: 11px; font-weight: 700; color: $gf-cinnabar; }
+	.card-time { margin-left: auto; font-size: 9.5px; color: $gf-ink-3; }
+	.visitor { display: block; margin-top: 6px; font-size: 12.5px; font-weight: 600; color: $gf-ink; }
+	.account-label { display: block; margin-top: 3px; font-size: 10px; color: $gf-ink-3; }
+	.block { margin-top: 7px; padding: 6px 7px; background: rgba(58, 74, 82, 0.04); border-radius: 4px; }
+	.block-label { display: block; margin-bottom: 3px; font-size: 10px; color: $gf-ink-3; }
+	.block-text { display: block; font-size: 11px; line-height: 1.6; color: $gf-ink; word-break: break-all; }
+	.no-reply { font-size: 10.5px; color: $gf-ink-3; }
+	.card-acts { display: flex; gap: 6px; margin-top: 8px; }
+	.mini-btn { padding: 4px 9px; font-size: 10.5px; color: $gf-ink-2; border: 0.5px solid $gf-line; border-radius: 4px; }
+
+	.pager { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 0; }
+	.pager-btn { padding: 6px 12px; font-size: 11px; color: $gf-cinnabar; border: 0.5px solid $gf-line; border-radius: 4px; }
+	.pager-text { font-size: 11px; color: $gf-ink-2; }
+	.full-btn { width: 100%; height: 36px; line-height: 36px; font-size: 11.5px; margin-bottom: 12px; }
+
+	.sheet-wide { width: calc(100% - 20px); max-height: 82vh; }	/* .gf-sheet-bd max-height 由 a11y.scss 全局兜底 */
+	.detail-row { display: flex; gap: 8px; padding: 6px 0; border-bottom: 0.5px solid $gf-line-soft; }
+	.detail-label { flex-shrink: 0; width: 85px; font-size: 10.5px; color: $gf-ink-3; }
+	.detail-value { flex: 1; font-size: 11px; color: $gf-ink; word-break: break-all; }
+	.detail-block { margin-top: 10px; }
+	.reply-block { border-left: 3px solid $gf-cinnabar; padding-left: 7px; }
+	.reply-head { display: flex; justify-content: space-between; align-items: center; }
+	.reply-at { font-size: 9.5px; color: $gf-ink-3; }
+	.detail-ft { flex-wrap: wrap; }
+	.detail-ft .gf-btn { flex: 1; min-width: 85px; padding: 0 6px; font-size: 10.5px; }
+</style>

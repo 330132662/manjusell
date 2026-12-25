@@ -1,0 +1,184 @@
+﻿<template>
+	<page-shell>
+	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
+		<view class="gf-topbar">
+			<view class="gf-back" @click="do_goBack">‹</view>
+			<view class="gf-topbar-mid">
+				<text class="gf-title">制度签收</text>
+				<text class="gf-subtitle">版本 {{ version }} · 签署后具备约束力</text>
+			</view>
+			<view class="topbar-holder"></view>
+		</view>
+
+		<scroll-view scroll-y class="gf-scroll">
+			<view class="gf-pad">
+				<view v-if="unsignedCount" class="gf-notice red">
+					<text class="gf-notice-main">
+						还有 {{ unsignedCount }} 项制度未签收，未签收不影响发薪但会影响晋升与绩效考核。
+					</text>
+				</view>
+				<view v-else class="gf-notice ink">
+					<text class="gf-notice-main">全部制度已签收，谢谢配合。</text>
+				</view>
+
+				<view class="gf-card">
+					<view class="gf-card-title">
+						<text>制度与协议</text>
+						<text class="gf-card-title-sub">{{ docs.length }} 项</text>
+					</view>
+					<view v-for="d in docs" :key="d.name" class="gf-li" @click="openDoc(d)">
+						<view class="gf-li-ico" :class="d.signedAt ? 'ink' : 'red'">{{ d.signedAt ? '已' : '未' }}</view>
+						<view class="gf-li-main">
+							<text class="gf-li-t">{{ d.name }}</text>
+							<text class="gf-li-d">{{ d.desc }}</text>
+						</view>
+						<text v-if="d.signedAt" class="gf-tag gf-tag-ink">{{ dayOf(d.signedAt) }}</text>
+						<text v-else class="gf-tag gf-tag-red">待签</text>
+						<text class="gf-li-go">›</text>
+					</view>
+				</view>
+
+				<text class="gf-hint gf-hint-c">
+					签署记录含时间戳，可在「我的」-「制度签收」随时复查。
+				</text>
+			</view>
+		</scroll-view>
+
+		<!-- 签署弹层 -->
+		<view v-if="show" class="gf-mask" @click="show = false">
+			<view class="gf-sheet" @click.stop>
+				<view class="gf-sheet-hd">
+					{{ doc.name }}
+					<text class="gf-sheet-x" @click="show = false">✕</text>
+				</view>
+				<view class="gf-sheet-bd">
+					<text class="doc-desc">{{ doc.desc }}</text>
+					<view class="gf-divider"></view>
+					<view v-if="doc.signedAt" class="gf-row">
+						<text class="gf-row-k">签署时间</text>
+						<text class="gf-row-v">{{ fullOf(doc.signedAt) }}</text>
+					</view>
+					<view v-else class="agree" @click="agree = !agree">
+						<view class="gf-check-ico" :class="agree ? '' : 'no'">{{ agree ? '✓' : '!' }}</view>
+						<text class="agree-t">我已阅读并同意《{{ doc.name }}》全部条款</text>
+					</view>
+				</view>
+				<view class="gf-sheet-ft">
+					<view class="gf-btn gf-btn-ghost" @click="show = false">{{ doc.signedAt ? '关闭' : '取消' }}</view>
+					<view
+						v-if="!doc.signedAt"
+						class="gf-btn gf-btn-primary"
+						:class="{ disabled: !agree }"
+						@click="sign"
+					>
+						确认签署
+					</view>
+				</view>
+			</view>
+		</view>
+	</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import { getRules, signDoc } from '@/api/mp'
+	import { dayText, mdhmText } from '@/utils/mp-format'
+	import { goBack } from '@/utils/nav'
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+import { useShare } from '@/composables/useShare'
+const { copyCurrentPageUrl } = useShare({ registerHooks: true })
+
+const version = ref('')
+
+const docs = ref([])
+
+const show = ref(false)
+
+const doc = ref({})
+
+const agree = ref(false)
+
+const unsignedCount = computed(() => {
+				return docs.value.filter((d) => !d.signedAt).length
+			})
+
+function dayOf(ts) {
+				return dayText(ts).slice(5) + ' 已签'
+			}
+
+function fullOf(ts) {
+				return mdhmText(ts)
+			}
+
+async function load() {
+				const d = await getRules()
+				version.value = d.version
+				docs.value = d.docs || []
+			}
+
+function openDoc(d) {
+				doc.value = d
+				agree.value = false
+				show.value = true
+			}
+
+async function sign() {
+				if (!agree.value) {
+					uni.showToast({ title: '请先勾选同意', icon: 'none' })
+					return
+				}
+				await signDoc(doc.value.name)
+				show.value = false
+				uni.showToast({ title: '已签署', icon: 'success' })
+				load()
+			}
+
+function do_goBack() {
+				goBack('/pages/anchor-mine/index')
+			}
+
+onLoad(() => {
+			load()
+		})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../styles/guofeng-vars.scss';
+.page {
+		height: 100vh;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.topbar-holder {
+		width: 32px;
+	}
+
+	.doc-desc {
+		display: block;
+		font-size: 12px;
+		color: $gf-ink-2;
+		line-height: 1.75;
+	}
+
+	.agree {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+	}
+
+	.agree-t {
+		flex: 1;
+		font-size: 11.5px;
+		color: $gf-ink-2;
+		line-height: 1.6;
+	}
+</style>

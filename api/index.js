@@ -250,10 +250,10 @@ export function getCaptcha() {
 // 登录来源标识: 写入后台登录日志 platform 字段(vue/miniapp/android)
 // 小程序与 H5 调试都归 miniapp; App(含 Android)归 android
 function currentLoginPlatform() {
-  // #ifdef APP-PLUS
+  // #ifdef APP
   return 'android'
   // #endif
-  // #ifndef APP-PLUS
+  // #ifndef APP
   return 'miniapp'
   // #endif
 }

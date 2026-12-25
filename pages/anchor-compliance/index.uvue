@@ -1,0 +1,180 @@
+<template>
+	<page-shell>
+	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
+		<view class="gf-topbar">
+			<view class="gf-back" @click="do_goBack">‹</view>
+			<view class="gf-topbar-mid">
+				<text class="gf-title">合规自查</text>
+				<text class="gf-subtitle">逐项确认后才能开播</text>
+			</view>
+			<view class="topbar-holder"></view>
+		</view>
+
+		<scroll-view scroll-y class="gf-scroll">
+			<view class="gf-pad">
+				<view class="gf-notice">
+					<text class="gf-notice-main">违规按四级处罚，并连带师傅（二级 20% / 三级 50% / 四级 100%）。</text>
+				</view>
+
+				<view class="gf-card">
+					<view
+						v-for="(t, i) in items"
+						:key="i"
+						class="ck-row"
+						:class="{ on: checked.includes(i) }"
+						@click="toggle(i)"
+					>
+						<view class="ck-box">{{ checked.includes(i) ? '✓' : '' }}</view>
+						<text class="ck-text">{{ t }}</text>
+					</view>
+				</view>
+
+				<view class="ck-all" @click="checkAll">
+					<text>{{ checked.length === items.length ? '取消全选' : '全部勾选' }}</text>
+					<text class="gf-hint">已确认 {{ checked.length }}/{{ items.length }}</text>
+				</view>
+			</view>
+		</scroll-view>
+
+		<view class="gf-foot">
+			<view class="gf-btn gf-btn-primary" :class="{ disabled: !all || submitting }" @click="start">
+				{{ submitting ? '开播中…' : '开始上播' }}
+			</view>
+		</view>
+	</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import { startLive } from '@/api/mp'
+	import { goBack } from '@/utils/nav'
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+import { useShare } from '@/composables/useShare'
+const { copyCurrentPageUrl } = useShare({ registerHooks: true })
+
+const roomId = ref('')
+
+const checked = ref([])
+
+const submitting = ref(false)
+
+const items = ref([
+					'背景无二维码 / 微信号 / 收款码',
+					'手牌无联系方式',
+					'伴侣窗口无导流信息',
+					'商品话术合规，无绝对化用语',
+					'着装仪容符合要求',
+					'网络正常（测速 ≥ 10Mbps）',
+					'开启防碰瓷录屏存档'
+				])
+
+const all = computed(() => {
+				return checked.value.length === items.value.length
+			})
+
+function toggle(i) {
+				const k = checked.value.indexOf(i)
+				if (k >= 0) checked.value.splice(k, 1)
+				else checked.value.push(i)
+			}
+
+function checkAll() {
+				checked.value = checked.value.length === items.value.length ? [] : items.value.map((_, i) => i)
+			}
+
+async function start() {
+				if (!all.value || submitting.value) return
+				submitting.value = true
+				try {
+					await startLive({ roomId: roomId.value })
+					uni.showToast({ title: '开播成功', icon: 'success' })
+					setTimeout(() => {
+						uni.reLaunch({ url: '/pages/anchor-live/index' })
+					}, 500)
+				} catch (e) {
+					uni.showToast({ title: e.message || '开播失败', icon: 'none' })
+				} finally {
+					submitting.value = false
+				}
+			}
+
+function do_goBack() {
+				goBack('/pages/anchor-home/index')
+			}
+
+onLoad((q) => {
+			roomId.value = (q && q.roomId) || ''
+		})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../styles/guofeng-vars.scss';
+.page {
+		height: 100vh;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.topbar-holder {
+		width: 32px;
+	}
+
+	.ck-row {
+		display: flex;
+		align-items: flex-start;
+		gap: 8px;
+		padding: 10px 0;
+		border-bottom: 0.5px solid $gf-line-soft;
+	}
+
+	.ck-row:last-child {
+		border-bottom: 0;
+	}
+
+	.ck-box {
+		width: 20px;
+		height: 20px;
+		line-height: 18px;
+		text-align: center;
+		border-radius: 3px;
+		border: 1px solid rgba(140, 130, 116, 0.45);
+		color: #fdf6e6;
+		font-size: 12px;
+		font-weight: 700;
+		flex-shrink: 0;
+		margin-top: 1px;
+	}
+
+	.ck-row.on .ck-box {
+		background: $gf-cinnabar;
+		border-color: $gf-cinnabar;
+	}
+
+	.ck-text {
+		flex: 1;
+		font-size: 12.5px;
+		color: $gf-ink;
+		line-height: 1.55;
+	}
+
+	.ck-row.on .ck-text {
+		color: $gf-ink-2;
+	}
+
+	.ck-all {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 12px 3px;
+		font-size: 12px;
+		color: $gf-cinnabar;
+	}
+</style>

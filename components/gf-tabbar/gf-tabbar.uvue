@@ -1,0 +1,144 @@
+<template>
+	<view class="gf-tabbar">
+		<navigator
+			v-for="t in tabs"
+			:key="t.key"
+			class="gf-tab"
+			:class="{ on: active === t.key }"
+			:url="t.url"
+			open-type="reLaunch"
+			hover-class="gf-tab-hover"
+		>
+			<text class="gf-tab-seal">{{ t.seal }}</text>
+			<text class="gf-tab-txt">{{ t.label }}</text>
+			<text v-if="badgeOf(t.key) > 0" class="gf-dot">{{ badgeOf(t.key) > 99 ? '99+' : badgeOf(t.key) }}</text>
+		</navigator>
+	</view>
+</template>
+
+<script setup>
+
+	import { getWorkbench } from '@/api/mp'
+
+	/**
+	 * 主播工作台底部 Tab（M2 首页 / M3 排班 / M4 业绩 / M6 我的）
+	 * 项目未配置原生 tabBar，统一用 reLaunch 跳转；角标由数据层统一计算。
+	 */
+
+defineOptions({ name: 'GfTabbar' })
+
+const props = defineProps({
+			active: { type: String, default: 'home' },
+			scheduleBadge: { type: Number, default: -1 },
+			mineBadge: { type: Number, default: -1 }
+		})
+
+const emit = defineEmits([])
+
+
+const tabs = ref([
+					{ key: 'home', seal: '首', label: '首页', url: '/pages/anchor-home/index' },
+					{ key: 'schedule', seal: '排', label: '排班', url: '/pages/my-schedule/index' },
+					{ key: 'performance', seal: '绩', label: '业绩', url: '/pages/anchor-performance/index' },
+					{ key: 'mine', seal: '我', label: '我的', url: '/pages/anchor-mine/index' }
+				])
+
+const badges = ref({ schedule: 0, mine: 0 })
+
+async function loadBadges() {
+				try {
+					const d = await getWorkbench()
+					badges.value = d.badges || { schedule: 0, mine: 0 }
+				} catch (e) {
+
+				}
+			}
+
+function badgeOf(key) {
+				if (key === 'schedule' && props.scheduleBadge >= 0) return props.scheduleBadge
+				if (key === 'mine' && props.mineBadge >= 0) return props.mineBadge
+				return badges.value[key] || 0
+			}
+
+onMounted(() => {
+			loadBadges()
+		})
+</script>
+
+<style lang="scss" scoped>
+	.gf-tabbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-around;
+		height: 56px;
+		height: calc(56px + env(safe-area-inset-bottom));
+		padding: 4px 6px 0;
+		padding-bottom: env(safe-area-inset-bottom);
+		background: rgba(255, 253, 247, 0.97);
+		border-top: 0.5px solid rgba(201, 162, 75, 0.42);
+		box-shadow: 0 -3px 9px rgba(26, 24, 21, 0.05);
+		flex-shrink: 0;
+	}
+
+	.gf-tab {
+		position: relative;
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 3px;
+	}
+
+	.gf-tab-hover {
+		opacity: 0.7;
+	}
+
+	.gf-tab-seal {
+		width: 23px;
+		height: 23px;
+		line-height: 21px;
+		text-align: center;
+		border: 0.5px solid rgba(201, 162, 75, 0.42);
+		border-radius: 3px;
+		color: #8c8274;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		font-size: 12px;
+		font-weight: 700;
+		background: rgba(201, 162, 75, 0.06);
+	}
+
+	.gf-tab-txt {
+		font-size: 10px;
+		color: #8c8274;
+		letter-spacing: 1px;
+	}
+
+	.gf-tab.on .gf-tab-seal {
+		background: #b23a2e;
+		border-color: #b23a2e;
+		color: #fdf6e6;
+	}
+
+	.gf-tab.on .gf-tab-txt {
+		color: #b23a2e;
+		font-weight: 700;
+	}
+
+	.gf-dot {
+		position: absolute;
+		top: -2px;
+		right: 4px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 15px;
+		height: 15px;
+		padding: 0 4px;
+		border-radius: 7.5px;
+		background: #b23a2e;
+		color: #fdf6e6;
+		font-size: 9px;
+		line-height: 1;
+	}
+</style>

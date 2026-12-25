@@ -1,0 +1,340 @@
+<template>
+	<page-shell>
+	<view class="scan-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
+		<!-- ===== 顶栏 ===== -->
+		<view class="scan-head">
+			<view class="scan-back" @click="do_goBack">×</view>
+			<text class="scan-title">扫码上播</text>
+			<view class="scan-holder"></view>
+		</view>
+
+		<!-- ===== 取景框 ===== -->
+		<view class="scan-box">
+			<i class="c1"></i>
+			<i class="c2"></i>
+			<i class="c3"></i>
+			<i class="c4"></i>
+			<view class="scan-line"></view>
+		</view>
+
+		<text class="scan-tip">将房间门口 / 机位旁的专属二维码放入框内</text>
+		<text class="scan-tip sub">识别后自动进入上播校验（四维 + 三重锁）</text>
+		<text class="scan-alt" @click="goCheckin">直连后端签到（旧版）›</text>
+
+		<!-- ===== 底部操作 ===== -->
+		<view class="scan-acts">
+			<view class="scan-act" @click="doScan">
+				<view class="scan-act-ico">扫</view>
+				<text class="scan-act-t">扫一扫</text>
+			</view>
+			<view class="scan-act" @click="openCode">
+				<view class="scan-act-ico">码</view>
+				<text class="scan-act-t">输入门牌码</text>
+			</view>
+			<view class="scan-act" @click="light = !light">
+				<view class="scan-act-ico" :class="{ on: light }">灯</view>
+				<text class="scan-act-t">{{ light ? '关灯' : '开灯' }}</text>
+			</view>
+		</view>
+
+		<!-- ===== 门牌码弹层 ===== -->
+		<view v-if="showCode" class="gf-mask" @click="showCode = false">
+			<view class="gf-sheet" @click.stop>
+				<view class="gf-sheet-hd">
+					输入门牌码
+					<text class="gf-sheet-x" @click="showCode = false">×</text>
+				</view>
+				<view class="gf-sheet-bd">
+					<text class="gf-hint">门牌码印在二维码下方，也可直接选择直播间</text>
+					<view class="gf-chips code-chips">
+						<view v-for="r in rooms" :key="r.id" class="gf-chip" @click="pickRoom(r)">{{ r.no }}</view>
+					</view>
+					<view v-if="!rooms.length" class="gf-state small">
+						<text class="gf-state-text">暂无可用直播间</text>
+					</view>
+				</view>
+			</view>
+		</view>
+	</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import { getScanRooms } from '@/api/mp'
+	import { goBack } from '@/utils/nav'
+	import { USE_MP_DEMO } from '@/utils/config'
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+import { useShare } from '@/composables/useShare'
+const { copyCurrentPageUrl } = useShare({ registerHooks: true })
+
+const roomId = ref('')
+
+const rooms = ref([])
+
+const showCode = ref(false)
+
+const light = ref(false)
+
+const timer = ref(null)
+
+async function loadRooms() {
+				try {
+					rooms.value = await getScanRooms()
+					if (!roomId.value && rooms.value.length) roomId.value = rooms.value[0].id
+				} catch (e) {
+					rooms.value = []
+				}
+			}
+
+function openCode() {
+				if (timer.value) clearTimeout(timer.value)
+				showCode.value = true
+			}
+
+function pickRoom(r) {
+				showCode.value = false
+				toVerify(r.id)
+			}
+
+function doScan() {
+				if (timer.value) clearTimeout(timer.value)
+
+				uni.scanCode({
+					onlyFromCamera: true,
+					success: (res) => {
+						const code = String(res.result || '')
+						const hit = rooms.value.find((r) => code.indexOf(String(r.no)) >= 0)
+						toVerify(hit ? hit.id : roomId.value)
+					},
+					fail: (err) => {
+						uni.showToast({
+							title: "" + err.errMsg,
+							icon: "none"
+						})
+					}
+				})
+
+
+				uni.showToast({ title: 'H5 暂不支持相机扫码，请选择门牌码', icon: 'none' })
+				showCode.value = true
+
+			}
+
+function toVerify(roomId) {
+				if (!roomId) {
+					uni.showToast({ title: '请先选择直播间', icon: 'none' })
+					showCode.value = true
+					return
+				}
+				uni.redirectTo({ url: '/pages/anchor-verify/index?roomId=' + roomId })
+			}
+
+function do_goBack() {
+				goBack('/pages/anchor-home/index')
+			}
+
+function goCheckin() {
+				if (timer.value) clearTimeout(timer.value)
+				uni.navigateTo({ url: '/pages/anchor-checkin/index' })
+			}
+
+onLoad((q) => {
+			roomId.value = (q && q.roomId) || ''
+			loadRooms()
+
+			if (USE_MP_DEMO) {
+				timer.value = setTimeout(() => {
+					if (roomId.value) toVerify(roomId.value)
+				}, 2200)
+			}
+		})
+
+onUnload(() => {
+			if (timer.value) clearTimeout(timer.value)
+		})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../styles/guofeng-vars.scss';
+.scan-page {
+		position: relative;
+		min-height: 100vh;
+		background: #0d0f0e;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.scan-head {
+		display: flex;
+		align-items: center;
+		padding: 11px 14px;
+		padding-top: calc(11px + env(safe-area-inset-top));
+		color: #fdf6e6;
+		flex-shrink: 0;
+	}
+
+	.scan-back {
+		width: 32px;
+		height: 32px;
+		line-height: 29px;
+		text-align: center;
+		border-radius: 50%;
+		font-size: 18px;
+		background: rgba(253, 246, 230, 0.1);
+	}
+
+	.scan-title {
+		flex: 1;
+		text-align: center;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		font-size: 17px;
+		letter-spacing: 2px;
+	}
+
+	.scan-holder {
+		width: 32px;
+	}
+
+	.scan-box {
+		position: relative;
+		width: 250px;
+		height: 250px;
+		margin: 75px auto 0;
+		border-radius: 10px;
+		background: rgba(255, 255, 255, 0.03);
+	}
+
+	.scan-box i {
+		position: absolute;
+		width: 30px;
+		height: 30px;
+		border: 3px solid #c9a24b;
+	}
+
+	.scan-box .c1 {
+		left: 0;
+		top: 0;
+		border-right: 0;
+		border-bottom: 0;
+		border-radius: 10px 0 0 0;
+	}
+
+	.scan-box .c2 {
+		right: 0;
+		top: 0;
+		border-left: 0;
+		border-bottom: 0;
+		border-radius: 0 10px 0 0;
+	}
+
+	.scan-box .c3 {
+		left: 0;
+		bottom: 0;
+		border-right: 0;
+		border-top: 0;
+		border-radius: 0 0 0 10px;
+	}
+
+	.scan-box .c4 {
+		right: 0;
+		bottom: 0;
+		border-left: 0;
+		border-top: 0;
+		border-radius: 0 0 10px 0;
+	}
+
+	.scan-line {
+		position: absolute;
+		left: 12px;
+		right: 12px;
+		height: 1.5px;
+		background: linear-gradient(90deg, rgba(201, 162, 75, 0), #e8c77a, rgba(201, 162, 75, 0));
+		box-shadow: 0 0 8px rgba(232, 199, 122, 0.8);
+		animation: scanmove 2s ease-in-out infinite;
+	}
+
+	@keyframes scanmove {
+		0% {
+			top: 15px;
+		}
+		50% {
+			top: 230px;
+		}
+		100% {
+			top: 15px;
+		}
+	}
+
+	.scan-tip {
+		display: block;
+		text-align: center;
+		margin-top: 20px;
+		font-size: 13px;
+		color: rgba(253, 246, 230, 0.78);
+	}
+
+	.scan-tip.sub {
+		margin-top: 5px;
+		font-size: 10.5px;
+		color: rgba(253, 246, 230, 0.42);
+	}
+
+	.scan-alt {
+		align-self: center;
+		margin-top: 14px;
+		font-size: 10.5px;
+		color: rgba(232, 199, 122, 0.75);
+		text-decoration: underline;
+	}
+
+	.scan-acts {
+		margin-top: auto;
+		display: flex;
+		justify-content: space-around;
+		padding: 0 20px 50px;
+		padding-bottom: calc(50px + env(safe-area-inset-bottom));
+	}
+
+	.scan-act {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.scan-act-ico {
+		width: 52px;
+		height: 52px;
+		border-radius: 50%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		font-size: 18px;
+		color: #fdf6e6;
+		background: rgba(253, 246, 230, 0.12);
+		border: 0.5px solid rgba(253, 246, 230, 0.22);
+	}
+
+	.scan-act-ico.on {
+		background: #fdf6e6;
+		color: #1a1815;
+	}
+
+	.scan-act-t {
+		font-size: 10.5px;
+		color: rgba(253, 246, 230, 0.8);
+	}
+
+	.code-chips {
+		margin-top: 12px;
+	}
+</style>

@@ -1,0 +1,461 @@
+<template>
+	<page-shell>
+	<view class="page gf-page" :style="capsuleSafeStyle">
+		<watermark-overlay />
+		<view class="gf-topbar">
+			<view class="gf-back" @click="do_goBack">‹</view>
+			<view class="gf-topbar-mid">
+				<text class="gf-title">工作汇报</text>
+				<text class="gf-subtitle">日报 · 周报 · 月报</text>
+			</view>
+			<view class="topbar-holder"></view>
+		</view>
+
+		<scroll-view scroll-y class="gf-scroll" @scrolltolower="loadMore">
+			<view class="gf-pad">
+				<!-- 模板选择：日报（主播日报 + 简洁日报）→ 周报 → 月报 -->
+				<view class="gf-card">
+					<view class="gf-card-title">
+						<text>选择汇报类型</text>
+						<text class="gf-card-title-sub">点击去填写</text>
+					</view>
+					<view v-for="g in workGroups" :key="g.label" class="tpl-group">
+						<text class="tpl-group-t">{{ g.label }}</text>
+						<view class="tpl-grid">
+							<view v-for="t in g.items" :key="t.key" class="tpl-card" @click="goWrite(t.key)">
+								<view class="tpl-head">
+									<text class="tpl-name">{{ t.name }}</text>
+									<text class="tpl-enter">去填写 ›</text>
+								</view>
+								<text class="tpl-desc">{{ t.description }}</text>
+								<view class="tpl-fields">
+									<text v-for="f in t.fields" :key="f" class="tpl-field">{{ f }}</text>
+								</view>
+							</view>
+						</view>
+					</view>
+				</view>
+
+				<!-- 我的汇报记录 -->
+				<view class="gf-card">
+					<view class="gf-card-title">
+						<text>我的汇报</text>
+						<text class="gf-card-title-sub">{{ scopeLabel }}</text>
+					</view>
+					<view class="gf-chips rec-filters">
+						<view
+							v-for="f in statusFilters"
+							:key="f.value"
+							class="gf-chip"
+							:class="{ on: status === f.value }"
+							@click="setStatus(f.value)"
+						>{{ f.label }}</view>
+					</view>
+
+					<view v-if="loading && !list.length" class="gf-card"><status-view type="loading" :rows="3" title="正在加载汇报记录…" /></view>
+					<view v-else-if="loadError && !list.length" class="gf-card">
+						<status-view type="error" title="汇报记录加载失败" :desc="loadError" action-text="重新加载" @action="retryLoad" />
+					</view>
+					<view v-else-if="!list.length" class="gf-card"><status-view type="empty" title="还没有汇报记录" desc="点击上方模板开始填写，提交后会展示在这里" /></view>
+					<view v-else>
+						<view v-for="r in list" :key="r.id" class="rec" @click="goDetail(r)">
+							<view class="rec-head">
+								<text class="gf-tag gf-tag-gold">{{ r.template_name || '主播日报' }}</text>
+								<text class="rec-date">{{ periodOf(r) }}</text>
+								<text class="gf-tag" :class="statusView(r).cls">{{ statusView(r).text }}</text>
+							</view>
+							<view class="rec-sub">
+								<text class="rec-sub-l">{{ r.name || '—' }} · {{ r.team_name || '未分组' }}</text>
+								<text v-if="r.submit_at" class="rec-sub-r">提交 {{ r.submit_at }}</text>
+							</view>
+							<view v-if="returnReasonOf(r)" class="rec-return">退回原因：{{ returnReasonOf(r) }}</view>
+							<view class="rec-foot">
+								<text class="rec-more">查看详情 ›</text>
+								<text v-if="canReturn(r)" class="rec-btn-return" @click.stop="askReturn(r)">退回</text>
+							</view>
+						</view>
+						<view v-if="loading" class="rec-end">加载中…</view>
+						<view v-else-if="list.length >= total" class="rec-end">没有更多了</view>
+						<view v-else class="rec-end">上拉加载更多</view>
+					</view>
+				</view>
+
+				<text class="gf-hint gf-hint-c">正式提交后将锁定不可修改；如需修改可联系主管退回。</text>
+			</view>
+		</scroll-view>
+	</view>
+	</page-shell>
+</template>
+
+<script setup>
+
+	import { getDailyReportList, returnDailyReport } from '@/api/dailyReport'
+	import { getAnchorUserinfo } from '@/api/index'
+	import { getWorkGroups, formatReportPeriod, reportStatusView } from '@/utils/daily-report'
+	import { goBack } from '@/utils/nav'
+
+	import StatusView from '@/components/status-view/index.uvue'
+	import { formatErrorDiagnostic } from '@/utils/request'
+
+const emit = defineEmits([])
+
+import { useCapsuleSafe } from '@/composables/useCapsuleSafe'
+const { capsuleSafeStyle } = useCapsuleSafe()
+
+import { useShare } from '@/composables/useShare'
+const { copyCurrentPageUrl } = useShare({ registerHooks: true })
+
+const loadError = ref('')
+
+const workGroups = ref(getWorkGroups())
+
+const statusFilters = ref([
+					{ label: '全部', value: 0 },
+					{ label: '草稿', value: 1 },
+					{ label: '已提交', value: 2 }
+				])
+
+const status = ref(0)
+
+const page = ref(1)
+
+const pageSize = ref(10)
+
+const total = ref(0)
+
+const list = ref([])
+
+const loading = ref(false)
+
+const reqSeq = ref(0)
+
+const scope = ref('self')
+
+const myUid = ref(0)
+
+const returningId = ref(0)
+
+const scopeLabel = computed(() => {
+				if (scope.value === 'all') return '全部成员'
+				if (scope.value === 'sub') return '我及下属'
+				return '仅自己'
+			})
+
+function do_goBack() {
+				goBack('/pages/entry/index')
+			}
+
+function retryLoad() {
+				loadError.value = ''
+				load(true)
+			}
+
+async function loadMyUid() {
+				try {
+					const info = await getAnchorUserinfo()
+					if (info && info.id) myUid.value = Number(info.id)
+				} catch (e) {
+
+				}
+			}
+
+function goWrite(key) {
+				uni.navigateTo({ url: '/pages/anchor-daily-report-edit/index?template=' + key })
+			}
+
+function goDetail(r) {
+				uni.navigateTo({ url: '/pages/anchor-daily-report-detail/index?id=' + r.id })
+			}
+
+function setStatus(v) {
+				if (status.value === v) return
+				status.value = v
+				load(true)
+			}
+
+function periodOf(r) {
+				return formatReportPeriod(r.template_key, r.report_date)
+			}
+
+function statusView(r) {
+				return reportStatusView(r)
+			}
+
+function returnReasonOf(r) {
+
+				if (Number(r.status) === 2) return ''
+				return r.return_reason || ''
+			}
+
+function canReturn(r) {
+				return Number(r.status) === 2 && myUid.value > 0 && Number(r.uid) !== myUid.value
+			}
+
+function askReturn(r) {
+				if (returningId.value) return
+				uni.showModal({
+					title: '确认退回该汇报？',
+					content: '退回后变为草稿，提交人可修改后重新提交。',
+					confirmText: '确认退回',
+					cancelText: '取消',
+					success: (res) => {
+						if (res.confirm) doReturn(r)
+					}
+				})
+			}
+
+async function doReturn(r) {
+				if (returningId.value) return
+				returningId.value = r.id
+				try {
+					await returnDailyReport(r.id, '主管退回修改')
+					uni.showToast({ title: '已退回', icon: 'success' })
+					load(true)
+				} catch (e) {
+
+				} finally {
+					returningId.value = 0
+				}
+			}
+
+async function load(reset) {
+				if (!reset && loading.value) return
+				if (reset) {
+					page.value = 1
+					list.value = []
+					total.value = 0
+				}
+				const seq = ++reqSeq.value
+				loading.value = true
+				loadError.value = ''
+				try {
+					const params = { page: page.value, size: pageSize.value }
+					if (status.value) params.status = status.value
+					const res = await getDailyReportList(params)
+					if (seq !== reqSeq.value) return
+					const rows = (res && res.list) || []
+					list.value = reset ? rows : list.value.concat(rows)
+					total.value = Number(res && res.total) || 0
+					scope.value = (res && res.scope) || 'self'
+				} catch (e) {
+					if (seq === reqSeq.value && !list.value.length) loadError.value = formatErrorDiagnostic(e)
+				} finally {
+					if (seq === reqSeq.value) loading.value = false
+				}
+			}
+
+function loadMore() {
+				if (loading.value || list.value.length >= total.value) return
+				page.value += 1
+				load(false)
+			}
+
+onLoad(() => {
+			loadMyUid()
+		})
+
+onShow(() => {
+			load(true)
+		})
+</script>
+
+<style lang="scss" scoped>
+	@import '../../styles/guofeng-vars.scss';
+
+	.page {
+		height: 100vh;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+
+	.topbar-holder {
+		width: 32px;
+	}
+
+	/* 模板选择 */
+	.tpl-group {
+		margin-bottom: 10px;
+	}
+
+	.tpl-group:last-child {
+		margin-bottom: 0;
+	}
+
+	.tpl-group-t {
+		display: block;
+		font-size: 11px;
+		color: $gf-ink-3;
+		letter-spacing: 1px;
+		margin-bottom: 6px;
+	}
+
+	.tpl-grid {
+		display: grid;
+		grid-template-columns: repeat(2, 1fr);
+		gap: 7px;
+	}
+
+	.tpl-card {
+		position: relative;
+		padding: 9px 9px 8px;
+		border-radius: 7px;
+		border: 0.5px solid $gf-line-soft;
+		background: #fffdf7;
+		box-shadow: 0 2px 6px rgba(26, 24, 21, 0.04);
+	}
+
+	.tpl-card:active {
+		opacity: 0.85;
+	}
+
+	.tpl-head {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 4px;
+	}
+
+	.tpl-name {
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		font-size: 14.5px;
+		font-weight: 700;
+		color: $gf-ink;
+		letter-spacing: 0.5px;
+	}
+
+	.tpl-enter {
+		flex-shrink: 0;
+		font-size: 10px;
+		color: $gf-cinnabar;
+	}
+
+	.tpl-desc {
+		display: block;
+		margin-top: 4px;
+		font-size: 10px;
+		line-height: 1.55;
+		color: $gf-ink-3;
+	}
+
+	.tpl-fields {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-top: 6px;
+	}
+
+	.tpl-field {
+		font-size: 9px;
+		line-height: 1;
+		padding: 3px 5px;
+		border-radius: 3px;
+		color: $gf-ink-2;
+		background: rgba(140, 130, 116, 0.1);
+	}
+
+	/* 记录列表 */
+	.rec-filters {
+		margin-bottom: 9px;
+	}
+
+	.rec-empty {
+		padding: 20px 0;
+		text-align: center;
+		font-size: 12px;
+		color: $gf-ink-3;
+	}
+
+	.rec {
+		padding: 10px 0 8px;
+		border-bottom: 0.5px dashed $gf-line-soft;
+	}
+
+	.rec:first-child {
+		padding-top: 2px;
+	}
+
+	.rec:last-child {
+		border-bottom: none;
+	}
+
+	.rec-head {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.rec-date {
+		flex: 1;
+		min-width: 0;
+		font-size: 12.5px;
+		font-weight: 600;
+		color: $gf-ink;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.rec-sub {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 6px;
+		margin-top: 5px;
+		font-size: 10.5px;
+		color: $gf-ink-3;
+	}
+
+	.rec-sub-l {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.rec-sub-r {
+		flex-shrink: 0;
+	}
+
+	.rec-return {
+		margin-top: 5px;
+		padding: 5px 7px;
+		border-radius: 4px;
+		font-size: 10.5px;
+		line-height: 1.55;
+		color: #8f2d24;
+		background: rgba(178, 58, 46, 0.07);
+		border: 0.5px solid rgba(178, 58, 46, 0.2);
+	}
+
+	.rec-foot {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-top: 6px;
+	}
+
+	.rec-more {
+		font-size: 11px;
+		color: $gf-ink-3;
+	}
+
+	.rec-btn-return {
+		font-size: 11px;
+		font-weight: 600;
+		color: $gf-cinnabar;
+		padding: 4px 11px;
+		border-radius: 14px;
+		border: 0.5px solid rgba(178, 58, 46, 0.4);
+		background: rgba(255, 253, 247, 0.9);
+	}
+
+	.rec-end {
+		padding: 11px 0 2px;
+		text-align: center;
+		font-size: 10px;
+		color: $gf-ink-3;
+		letter-spacing: 0.5px;
+	}
+</style>
