@@ -1715,79 +1715,142 @@
 				}
 			},
 
-			// ---- 文件发送（串行队列） ----
+			// ---- 文件发送（先询问类型，再按类型选择并进入串行队列） ----
 			chooseFile() {
 				if (!this.ensureCanSend()) return
-				// 微信小程序无 uni.chooseFile（仅 H5/App 支持）：聊天文件走 chooseMessageFile，相册图片走 chooseImage
-				// #ifdef MP-WEIXIN
 				uni.showActionSheet({
-					itemList: ['从聊天选择文件', '从相册选择图片'],
+					itemList: ['图片', '视频', '其他文件'],
 					success: (r) => {
 						if (r.tapIndex === 0) {
-							uni.chooseMessageFile({
-								count: 1,
-								type: 'all',
-								success: (res) => this.onFilePicked((res.tempFiles || [])[0]),
-								fail: (err) => {
-									uni.showToast({
-										title: "" + err.errMsg,
-										icon: "none"
-									})
-								}
-							})
-						} else {
-							uni.chooseImage({
-								count: 1,
-								success: (res) => {
-									const f = (res.tempFiles || [])[0]
-									const path = (f && f.path) || (res.tempFilePaths || [])[0]
-									if (!path) return
-									// 后端按扩展名判定 image/video/file，相册图片需补 .jpg
-									const name = (f && f.name && /\.[a-z0-9]+$/i.test(f.name))
-										? f.name : ('wxkf_' + Date.now() + '.jpg')
-									this.onFilePicked({ path, name, size: f && f.size })
-								},
-								fail: (err) => {
-									uni.showToast({
-										title: "" + err.errMsg,
-										icon: "none"
-									})
-								}
-							})
+							this.pickKfImage()
+						} else if (r.tapIndex === 1) {
+							this.pickKfVideo()
+						} else if (r.tapIndex === 2) {
+							this.pickKfOtherFile()
 						}
+					},
+					fail: (err) => this.onKfPickFail('选择发送类型', err)
+				})
+			},
+			// 1 图片：相册 / 拍照；后端按扩展名判定图片，chooseImage 无文件名时补 .jpg
+			pickKfImage() {
+				if (typeof uni.chooseImage !== 'function') {
+					this.kfPickToast('当前端暂不支持选择图片')
+					return
+				}
+				uni.chooseImage({
+					count: 1,
+					sourceType: ['album', 'camera'],
+					success: (res) => {
+						const f = (res.tempFiles || [])[0]
+						const path = (f && f.path) || (res.tempFilePaths || [])[0]
+						if (!path) {
+							this.kfPickToast('未获取到图片')
+							return
+						}
+						const name = (f && f.name && /\.[a-z0-9]+$/i.test(f.name))
+							? f.name : ('wxkf_' + Date.now() + '.jpg')
+						this.onFilePicked({ path, name, size: f && f.size }, 'image')
+					},
+					fail: (err) => this.onKfPickFail('选择图片', err)
+				})
+			},
+			// 2 视频：chooseMedia 优先，低版本 / 非小程序回退 chooseVideo
+			// 后端仅把 .mp4 识别为视频消息，其余扩展名会退化为普通文件，故统一补 .mp4
+			pickKfVideo() {
+				const done = (path, size, name) => {
+					if (!path) {
+						this.kfPickToast('未获取到视频')
+						return
 					}
+					const finalName = (name && /\.mp4$/i.test(name))
+						? name : ('wxkf_' + Date.now() + '.mp4')
+					this.onFilePicked({ path, name: finalName, size }, 'video')
+				}
+				if (typeof uni.chooseMedia === 'function') {
+					uni.chooseMedia({
+						count: 1,
+						mediaType: ['video'],
+						sourceType: ['album', 'camera'],
+						success: (res) => {
+							const f = (res.tempFiles || [])[0]
+							done((f && f.tempFilePath) || '', f && f.size, f && f.name)
+						},
+						fail: (err) => this.onKfPickFail('选择视频', err)
+					})
+				} else if (typeof uni.chooseVideo === 'function') {
+					uni.chooseVideo({
+						sourceType: ['album', 'camera'],
+						success: (res) => done(res.tempFilePath || '', res.size, ''),
+						fail: (err) => this.onKfPickFail('选择视频', err)
+					})
+				} else {
+					this.kfPickToast('当前端暂不支持选择视频')
+				}
+			},
+			// 3 其他文件：微信小程序从聊天会话选取（type=file 排除图片/视频），其余端用 chooseFile
+			pickKfOtherFile() {
+				// #ifdef MP-WEIXIN
+				if (typeof uni.chooseMessageFile !== 'function') {
+					this.kfPickToast('当前端暂不支持选择文件')
+					return
+				}
+				uni.chooseMessageFile({
+					count: 1,
+					type: 'file',
+					success: (res) => this.onFilePicked((res.tempFiles || [])[0], 'file'),
+					fail: (err) => this.onKfPickFail('选择文件', err)
 				})
 				// #endif
 				// #ifndef MP-WEIXIN
 				if (typeof uni.chooseFile !== 'function') {
-					uni.showToast({ title: '当前端暂不支持选择文件', icon: 'none' })
+					this.kfPickToast('当前端暂不支持选择文件')
 					return
 				}
 				uni.chooseFile({
 					count: 1,
 					type: 'all',
-					success: (res) => this.onFilePicked((res.tempFiles || res.files || [])[0]),
-					fail: (err) => {
-						uni.showToast({
-							title: "" + err.errMsg,
-							icon: "none"
-						})
-					}
+					success: (res) => this.onFilePicked((res.tempFiles || res.files || [])[0], 'file'),
+					fail: (err) => this.onKfPickFail('选择文件', err)
 				})
 				// #endif
 			},
-			onFilePicked(f) {
+			kfPickToast(title) {
+				uni.showToast({ title: title, icon: 'none' })
+			},
+			onKfPickFail(label, err) {
+				// 用户主动取消(showActionSheet / chooseXxx:fail cancel)静默返回，不打扰
+				const raw = String((err && err.errMsg) || '')
+				if (raw.indexOf('cancel') !== -1) return
+				let reason = raw.replace(/^(?:[a-zA-Z]+\.)?\w+:fail\s*/, '').trim()
+				if (/auth\s*deny|permission/i.test(raw)) {
+					reason = '未获得相关权限，请在设置中开启'
+				} else if (!reason || reason === 'fail') {
+					reason = ''
+				}
+				this.kfPickToast(label + '失败' + (reason ? '：' + reason : ''))
+			},
+			onFilePicked(f, kind) {
 				if (!f) return
-				// 后端上限：图片 2MB / 视频 10MB / 文件 20MB；内容 ≤5B 拦截
-				if (f.size != null && (f.size < 5 || f.size > 20 * 1024 * 1024)) {
-					uni.showToast({
-						title: '文件需大于 5B 且不超过 20MB',
-						icon: 'none'
-					})
+				if (!f.path) {
+					this.kfPickToast('未获取到文件内容')
 					return
 				}
+				// 后端上限：图片超 2MB 自动压缩(整体 ≤20MB) / 视频仅 MP4 且 ≤10MB / 其他文件 ≤20MB；内容 ≤5B 拦截
+				const maxMB = kind === 'video' ? 10 : 20
+				const label = kind === 'image' ? '图片' : (kind === 'video' ? '视频' : '文件')
+				if (f.size != null) {
+					if (f.size < 5) {
+						this.kfPickToast('文件内容不能少于 5B')
+						return
+					}
+					if (f.size > maxMB * 1024 * 1024) {
+						this.kfPickToast(label + '不能超过 ' + maxMB + 'MB')
+						return
+					}
+				}
 				this.enqueueTask({
-					name: f.name || '文件',
+					name: f.name || ('wxkf_' + Date.now()),
 					path: f.path
 				})
 			},
