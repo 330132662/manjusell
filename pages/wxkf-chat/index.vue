@@ -1718,30 +1718,77 @@
 			// ---- 文件发送（串行队列） ----
 			chooseFile() {
 				if (!this.ensureCanSend()) return
+				// 微信小程序无 uni.chooseFile（仅 H5/App 支持）：聊天文件走 chooseMessageFile，相册图片走 chooseImage
+				// #ifdef MP-WEIXIN
+				uni.showActionSheet({
+					itemList: ['从聊天选择文件', '从相册选择图片'],
+					success: (r) => {
+						if (r.tapIndex === 0) {
+							uni.chooseMessageFile({
+								count: 1,
+								type: 'all',
+								success: (res) => this.onFilePicked((res.tempFiles || [])[0]),
+								fail: (err) => {
+									uni.showToast({
+										title: "" + err.errMsg,
+										icon: "none"
+									})
+								}
+							})
+						} else {
+							uni.chooseImage({
+								count: 1,
+								success: (res) => {
+									const f = (res.tempFiles || [])[0]
+									const path = (f && f.path) || (res.tempFilePaths || [])[0]
+									if (!path) return
+									// 后端按扩展名判定 image/video/file，相册图片需补 .jpg
+									const name = (f && f.name && /\.[a-z0-9]+$/i.test(f.name))
+										? f.name : ('wxkf_' + Date.now() + '.jpg')
+									this.onFilePicked({ path, name, size: f && f.size })
+								},
+								fail: (err) => {
+									uni.showToast({
+										title: "" + err.errMsg,
+										icon: "none"
+									})
+								}
+							})
+						}
+					}
+				})
+				// #endif
+				// #ifndef MP-WEIXIN
+				if (typeof uni.chooseFile !== 'function') {
+					uni.showToast({ title: '当前端暂不支持选择文件', icon: 'none' })
+					return
+				}
 				uni.chooseFile({
 					count: 1,
-					success: (r) => {
-						const f = (r.tempFiles || r.files || [])[0]
-						if (!f) return
-						// 后端上限：图片 2MB / 视频 10MB / 文件 20MB；内容 ≤5B 拦截
-						if (f.size != null && (f.size < 5 || f.size > 20 * 1024 * 1024)) {
-							uni.showToast({
-								title: '文件需大于 5B 且不超过 20MB',
-								icon: 'none'
-							})
-							return
-						}
-						this.enqueueTask({
-							name: f.name || '文件',
-							path: f.path
-						})
-					},
+					type: 'all',
+					success: (res) => this.onFilePicked((res.tempFiles || res.files || [])[0]),
 					fail: (err) => {
 						uni.showToast({
 							title: "" + err.errMsg,
 							icon: "none"
 						})
 					}
+				})
+				// #endif
+			},
+			onFilePicked(f) {
+				if (!f) return
+				// 后端上限：图片 2MB / 视频 10MB / 文件 20MB；内容 ≤5B 拦截
+				if (f.size != null && (f.size < 5 || f.size > 20 * 1024 * 1024)) {
+					uni.showToast({
+						title: '文件需大于 5B 且不超过 20MB',
+						icon: 'none'
+					})
+					return
+				}
+				this.enqueueTask({
+					name: f.name || '文件',
+					path: f.path
 				})
 			},
 			enqueueTask(task) {
