@@ -4,10 +4,9 @@
   来源：xueyuan-uni/pages/year-end/index.uvue，本页仅 H5 场景可用（pages.json 中 #ifdef H5 注册）。
 
   URL 参数：
-    ?admin_id=1&year=2026        指定客服与起始年份（工作台嵌入推荐）
-    ?admin_id=0&year=2026        展示客服名单供选择
-    ?name=张三                   按姓名快照匹配（admin_id=0 时）
+    ?year=2026                   起始年份（默认今年）
     ?auto=1                      跳过开场封面，直接展示总结
+  数据主体固定为当前登录员工本人（后端按登录态 uid 取数），不支持切换他人。
   海报：纯 Canvas 2D 绘制（utils/kf-year-end-poster.js），含小程序码，可下载发朋友圈。
 -->
 <template>
@@ -174,9 +173,6 @@
 
 			<!-- 底部操作栏 -->
 			<view class="bottom-bar">
-				<view class="switch-btn" @click="openPicker">
-					<text class="switch-text">换个客服</text>
-				</view>
 				<view class="poster-btn" @click="makePoster">
 					<text class="poster-btn-text">{{ posterBusy ? '海报生成中…' : '生成海报 · 发朋友圈' }}</text>
 				</view>
@@ -199,19 +195,6 @@
 			</view>
 		</view>
 
-		<!-- 客服切换弹窗 -->
-		<view v-if="showPicker" class="modal-mask" @click="showPicker = false"></view>
-		<view v-if="showPicker" class="picker-modal">
-			<text class="modal-title">看看伙伴的年度回忆</text>
-			<view class="picker-list">
-				<view v-for="(a, idx) in s.admins" :key="idx" class="picker-item" @click="pickAdmin(a.admin_id)">
-					<text class="picker-name">{{ a.admin_name || ('客服 #' + a.admin_id) }}</text>
-					<text class="picker-meta">{{ formatNum(a.replies) }} 条回复</text>
-				</view>
-			</view>
-			<view class="close-btn" @click="showPicker = false">
-				<text class="close-text">关闭</text>
-			</view>
 		</view>
 	</view>
 </template>
@@ -273,12 +256,9 @@
 				loadError: '',
 				showCover: true,
 				showPoster: false,
-				showPicker: false,
 				posterBusy: false,
 				posterUrl: '',
-				year: new Date().getFullYear(),
-				reqAdminId: 0,
-				reqName: ''
+				year: new Date().getFullYear()
 			}
 		},
 		computed: {
@@ -296,24 +276,19 @@
 		},
 		onLoad(options) {
 			const opts = options || {}
-			let aid = opts.admin_id || ''
 			let yr = opts.year || ''
 			let autoFlag = opts.auto || ''
-			this.reqName = opts.name || ''
 
 			// #ifdef H5
-			// 兼容参数写在 hash 之前的写法：/?admin_id=1&year=2026#/pagesWeb/year-end/index
+			// 兼容参数写在 hash 之前的写法：/?year=2026#/pagesWeb/year-end/index
 			const search = (typeof window !== 'undefined' && window.location && window.location.search) || ''
 			if (search.length > 1) {
 				const params = new URLSearchParams(search.substring(1))
-				if (!aid) aid = params.get('admin_id') || ''
 				if (!yr) yr = params.get('year') || ''
-				if (!this.reqName) this.reqName = params.get('name') || ''
 				if (!autoFlag) autoFlag = params.get('auto') || ''
 			}
 			// #endif
 
-			this.reqAdminId = aid ? parseInt(aid, 10) : 0
 			const parsedYear = yr ? parseInt(yr, 10) : 0
 			if (parsedYear >= 2000 && parsedYear <= 2100) {
 				this.year = parsedYear
@@ -328,7 +303,7 @@
 				this.loading = true
 				this.loadError = ''
 				try {
-					const data = await getKfYearEndSummary(this.reqAdminId, this.year, this.reqName)
+					const data = await getKfYearEndSummary(this.year)
 					// 后端字段做空值兜底，避免模板里 .length / .xxx 取到 null
 					if (!data.stats) data.stats = emptyStats()
 					data.tags = data.tags || []
@@ -339,12 +314,6 @@
 					data.qrcode_data = data.qrcode_data || ''
 					this.s = data
 					this.loading = false
-					// 未指定客服时，默认展示名单第一位
-					const first = (data.admins || [])[0]
-					if (this.reqAdminId <= 0 && first && first.admin_id > 0 && data.admin_id <= 0) {
-						this.reqAdminId = first.admin_id
-						this.load()
-					}
 				} catch (e) {
 					this.loading = false
 					// 接口已要求登录：401 带 redirect 回登录门页，登录成功后自动回到本页
@@ -357,16 +326,6 @@
 			},
 			openSummary() {
 				this.showCover = false
-			},
-			openPicker() {
-				this.showPicker = true
-			},
-			pickAdmin(id) {
-				this.showPicker = false
-				this.reqAdminId = id
-				this.reqName = ''
-				this.showCover = false
-				this.load()
 			},
 			formatNum(n) {
 				const v = Number(n) || 0
@@ -938,22 +897,6 @@
 		border-top: 1px solid #f0d8c8;
 	}
 
-	.switch-btn {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		padding: 12px 16px;
-		margin-right: 10px;
-		border-radius: 24px;
-		background: #fff1e6;
-		border: 1px solid #e7c6a4;
-	}
-
-	.switch-text {
-		color: #8d6a62;
-		font-size: 13px;
-	}
-
 	.poster-btn {
 		display: flex;
 		flex-direction: column;
@@ -1058,50 +1001,5 @@
 	.close-text {
 		color: #8d6a62;
 		font-size: 14px;
-	}
-
-	.picker-modal {
-		position: fixed;
-		left: 50%;
-		top: 50%;
-		transform: translate(-50%, -50%);
-		z-index: 210;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		width: calc(100% - 40px);
-		max-width: 380px;
-		padding: 18px;
-		border-radius: 20px;
-		background: #fff9f2;
-	}
-
-	.picker-list {
-		width: 100%;
-		max-height: 320px;
-		margin-top: 14px;
-		overflow-y: auto;
-	}
-
-	.picker-item {
-		display: flex;
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-		padding: 13px 12px;
-		margin-bottom: 8px;
-		border-radius: 12px;
-		background: #ffffff;
-	}
-
-	.picker-name {
-		color: #4a2e28;
-		font-size: 14px;
-		font-weight: 700;
-	}
-
-	.picker-meta {
-		color: #8d6a62;
-		font-size: 12px;
 	}
 </style>

@@ -7,7 +7,7 @@
  *   白名单内，只能传明文 Bearer，不能像 /admin 那样 AES-CBC 加密；
  * - 不走 utils/request.js：该封装会强制 AES 加密并附带 apiverify，本接口两者都不需要；
  * - 统计区间：year 年 10 月 1 日至实时（range_start / range_end 由后端下发）；
- * - admin_id=0 时返回客服名单，便于落地页切换查看；
+ * - 数据主体固定为登录者本人，由后端按登录态 uid 决定，前端不再传 admin_id；
  * - qrcode_data 为后端生成的小程序码 base64，用于海报导流。
  */
 import { BASE_URL } from '@/utils/config'
@@ -23,16 +23,12 @@ function authHeader() {
 }
 
 /**
- * 拉取年度趣味总结
- * @param {Number} adminId 客服 ID，0 表示拉名单
- * @param {Number} year 起始年份，0 表示后端默认
- * @param {String} name 按姓名快照匹配（adminId=0 时可选）
+ * 拉取当前登录者的年度趣味总结
+ * @param {Number} year 起始年份，0 表示后端默认（今年）
  * @returns {Promise<Object>} YearEndSummary
  */
-export function getKfYearEndSummary(adminId = 0, year = 0, name = '') {
-	let qs = '?admin_id=' + adminId
-	if (year > 0) qs += '&year=' + year
-	if (name) qs += '&name=' + encodeURIComponent(name)
+export function getKfYearEndSummary(year = 0) {
+	const qs = year > 0 ? '?year=' + year : ''
 
 	return new Promise((resolve, reject) => {
 		uni.request({
