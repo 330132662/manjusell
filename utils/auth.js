@@ -56,13 +56,15 @@ export const LOGIN_PAGE = '/pages/anchor-login/index'
 // 无需登录即可访问的页面（算法按完整路径匹配）
 // pagesWeb/portal：H5 混编首页，仅承载入口，不含业务数据，允许未登录访问
 // pagesWeb/year-end：年度趣味总结，公开分享落地页（后端接口 noLogin/noAuth）
+// pages/profile-center：个人中心，未登录时展示「去登录」，由页面自身处理，故不放守卫拦截
 const AUTH_FREE_PAGES = [
 	LOGIN_GATE_PAGE,
 	LOGIN_PAGE,
 	'/pages/contact-teacher/index',
 	'/pages/anchor-mine/index',
 	'/pagesWeb/portal/index',
-	'/pagesWeb/year-end/index'
+	'/pagesWeb/year-end/index',
+	'/pages/profile-center/index'
 ]
 
 /* ===================== 双凭证存储（管理员 / 学员分离） =====================

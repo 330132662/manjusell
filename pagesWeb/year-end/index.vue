@@ -193,9 +193,10 @@
 					<text class="close-text">关闭</text>
 				</view>
 			</view>
-		</view>
 
 		</view>
+	<!-- 全局浮窗（个人中心入口）：本页未使用 page-shell，需单独挂载 -->
+		<global-fab />
 	</view>
 </template>
 
@@ -243,7 +244,7 @@
 			weekday: [],
 			msg_types: [],
 			admins: [],
-			qrcode_data: '',
+			qrcode_data: '', // /static/assets/xueyuan_miniprogram.png
 			qrcode_tip: '长按识别小程序码 · 来 AI 短剧研习社'
 		}
 	}
@@ -398,7 +399,10 @@
 	.page-root {
 		display: flex;
 		flex-direction: column;
+		box-sizing: border-box;
+		width: 100%;
 		min-height: 100vh;
+		overflow-x: hidden;
 		background: linear-gradient(180deg, #fff9f2 0%, #fde7db 55%, #f7d5c6 100%);
 	}
 
@@ -486,6 +490,9 @@
 	.container {
 		display: flex;
 		flex-direction: column;
+		/* 关键：uni-app 的 view 默认 content-box，width:100% + 左右 padding 会横向溢出，
+		   在窄屏手机上表现为卡片右侧被裁掉、页面可左右拖动 */
+		box-sizing: border-box;
 		width: 100%;
 		max-width: 430px;
 		margin: 0 auto;
@@ -892,7 +899,10 @@
 		flex-direction: row;
 		align-items: center;
 		justify-content: center;
+		box-sizing: border-box;
 		padding: 12px 16px 18px;
+		/* 全面屏底部安全区：不支持的浏览器沿用上一行 */
+		padding: 12px 16px calc(18px + env(safe-area-inset-bottom));
 		background: rgba(255, 249, 242, 0.95);
 		border-top: 1px solid #f0d8c8;
 	}

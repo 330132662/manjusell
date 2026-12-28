@@ -3,7 +3,8 @@
 		"autoscan": true,
 		"custom": {
 			"^watermark-overlay$": "@/components/watermark-overlay/index.vue",
-			"^page-shell$": "@/components/page-shell/index.vue"
+			"^page-shell$": "@/components/page-shell/index.vue",
+			"^global-fab$": "@/components/global-fab/index.vue"
 		}
 	},
 	"pages": [
@@ -468,6 +469,14 @@
 			"path": "pages/article/view",
 			"style": {
 				"navigationBarTitleText": "文章",
+				"navigationStyle": "custom",
+				"enablePullDownRefresh": false
+			}
+		},
+		{
+			"path": "pages/profile-center/index",
+			"style": {
+				"navigationBarTitleText": "个人中心",
 				"navigationStyle": "custom",
 				"enablePullDownRefresh": false
 			}
