@@ -8,6 +8,9 @@
 	},
 	"pages": [
 
+		// H5 场景首页：不参与小程序构建，小程序启动页仍是下方的登录门页。
+		// 首页必须是主包 pages 的第一项，不能放 subPackages（分包页不能作为入口页），
+		// 因此这里用主包注册 + H5 平台条件编译排除，等价于"只打 H5"。
 		{
 			"path": "pages/not-logged/index",
 			"style": {
@@ -19,6 +22,26 @@
 				}
 			}
 		},
+		// #ifdef H5
+		{
+			"path": "pagesWeb/portal/index",
+			"style": {
+				"navigationBarTitleText": "鼎耀手机端统一站点",
+				"navigationStyle": "custom",
+				"enablePullDownRefresh": false
+			}
+		},
+		{
+				"path": "pagesWeb/year-end/index",
+				"style": {
+					"navigationBarTitleText": "年度趣味总结",
+					"navigationStyle": "custom",
+					"enablePullDownRefresh": false
+				}
+			},
+			// #endif
+
+
 		{
 			"path": "pages/entry/index",
 			"style": {
@@ -450,6 +473,9 @@
 			}
 		}
 	],
+	/* 说明：H5 端没有分包概念，pagesWeb/ 目录下的页面一律注册在上面 pages 数组里，
+	   并用 H5 平台条件编译包裹，效果就是"只打 H5、不进小程序产物"。
+	   只有需要"小程序端按需下载"的业务才值得建 subPackages。 */
 	// 企业微信「联系我」插件（contactPlugin）：微信小程序插件声明必须写在 pages.json 根级，
 	// 写在 manifest.json 的 mp-weixin 下编译器不会输出到 dist 的 app.json，导致
 	// "Component is not found in path plugin://contactPlugin/cell"
