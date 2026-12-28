@@ -218,6 +218,7 @@
 
 <script>
 	import { getKfYearEndSummary } from '@/api/yearEnd'
+	import { loginGateUrl } from '@/utils/auth'
 	import renderKfYearEndPoster from '@/utils/kf-year-end-poster'
 
 	function emptyStats() {
@@ -346,6 +347,11 @@
 					}
 				} catch (e) {
 					this.loading = false
+					// 接口已要求登录：401 带 redirect 回登录门页，登录成功后自动回到本页
+					if (e && e.code === 401) {
+						uni.reLaunch({ url: loginGateUrl('/pagesWeb/year-end/index') })
+						return
+					}
 					this.loadError = (e && e.message) || '总结加载失败'
 				}
 			},

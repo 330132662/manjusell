@@ -84,7 +84,7 @@
 </template>
 
 <script>
-	import { getValidSession, clearLoginSession, LOGIN_GATE_PAGE, ENTRY_PAGE } from '@/utils/auth'
+	import { getValidSession, clearLoginSession, LOGIN_GATE_PAGE, ENTRY_PAGE, loginGateUrl } from '@/utils/auth'
 	import { goBack } from '@/utils/nav'
 	import { wxUpload } from '@/api'
 
@@ -121,7 +121,8 @@
 			// 管理员身份误入 -> 回功能选择页（学员/管理员权限口径一致）
 			const session = getValidSession()
 			if (!session) {
-				uni.reLaunch({ url: LOGIN_GATE_PAGE })
+				// 带 redirect：登录成功后回到上传页
+				uni.reLaunch({ url: loginGateUrl('/pages/student-upload/index') })
 				return
 			}
 			if (session.role !== 'student') {
@@ -136,7 +137,7 @@
 		onShow() {
 			// 从后台切回 / H5 刷新：会话已过期则重新登录
 			if (!getValidSession()) {
-				uni.reLaunch({ url: LOGIN_GATE_PAGE })
+				uni.reLaunch({ url: loginGateUrl('/pages/student-upload/index') })
 			}
 		},
 		methods: {

@@ -1,6 +1,6 @@
 // 通用请求封装
 import { BASE_URL, API_SECRET } from '@/utils/config'
-import { LOGIN_GATE_PAGE, clearLoginSession, getValidSession, touchLoginSession } from '@/utils/auth'
+import { LOGIN_GATE_PAGE, clearLoginSession, getValidSession, touchLoginSession, loginGateUrl, currentFullPath } from '@/utils/auth'
 // 命名导出：api 层需要拼接完整 URL 时使用（如 wxkf 媒体地址）；default 导出中仍保留，向后兼容
 export { BASE_URL }
 import aesEncrypt from '@/utils/aes'
@@ -97,7 +97,8 @@ function triggerUnauthorized(msg) {
   unauthorized = true
   clearLoginSession() // 双凭证 + 身份一并清掉，下次重新登录
   uni.showToast({ title: msg || '登录已失效，请重新登录', icon: 'none' })
-  uni.reLaunch({ url: LOGIN_GATE_PAGE })
+  // H5 带 redirect：重新登录后回到掉线时所在页面；小程序端该函数返回原地址，行为不变
+  uni.reLaunch({ url: loginGateUrl(currentFullPath()) })
 }
 
 /* ===================== 凭证选择（按接口域） =====================

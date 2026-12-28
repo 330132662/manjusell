@@ -127,6 +127,8 @@ const password = ref('')
 const remember = ref(true)
 const showPwd = ref(false)
 const submitting = ref(false)
+// 登录成功后的回跳目标（H5：由未登录页/守卫透传，空则进功能切换页）
+const redirectTarget = ref('')
 const error = ref('')
 const wxLogging = ref(false)
 let exchangingTicket = false
@@ -160,6 +162,7 @@ onBeforeUnmount(() => {
 
 // H5 微信网页授权回跳：URL 上带一次性 ticket，先换登录态再判断是否管理员
 onLoad((options) => {
+  redirectTarget.value = readRedirect(options)
   // #ifdef H5
   const ticket = readH5Ticket(options)
   if (ticket) {
@@ -220,6 +223,32 @@ function readH5Ticket(options) {
 	// #ifndef H5
 	return ''
 	// #endif
+}
+
+// 读取登录后回跳目标：优先路由参数，H5 再从 hash query 兜底；仅接受站内绝对路径
+function readRedirect(options) {
+	let target = ''
+	try {
+		target = (options && options.redirect) || ''
+	} catch (e) {}
+	if (!target) {
+		// #ifdef H5
+		try {
+			const hash = window.location.hash || ''
+			const qIdx = hash.indexOf('?')
+			if (qIdx > -1) {
+				target = new URLSearchParams(hash.substring(qIdx + 1)).get('redirect') || ''
+			}
+		} catch (e) {}
+		// #endif
+	}
+	if (!target) return ''
+	try {
+		target = decodeURIComponent(target)
+	} catch (e) {}
+	if (target.charAt(0) !== '/' || target.indexOf('//') === 0) return ''
+	if (target === '/pages/not-logged/index') return ''
+	return target
 }
 
 // H5 换完登录态后把 ticket 从地址栏清掉，避免刷新/返回时重复消费
@@ -379,8 +408,8 @@ async function handleLogin() {
 }
 
 function goEntry() {
-  // 登录后先进入功能切换页，由用户选择主播 / 客服工作台
-  uni.reLaunch({ url: HOME_PAGE })
+  // 有回跳目标时直接回到触发登录前所在页面，否则进功能切换页让用户选择
+  uni.reLaunch({ url: redirectTarget.value || HOME_PAGE })
 }
 
 function goBack() {

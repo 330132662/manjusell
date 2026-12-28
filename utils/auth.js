@@ -239,6 +239,56 @@ export function currentPath() {
 	return cur && cur.route ? normalizePath(cur.route) : ''
 }
 
+/**
+ * 去掉协议/域名，只保留站内路径（含 query，保留参数才能回到原页面状态）
+ */
+function normalizeUrlKeepQuery(url) {
+	if (!url || typeof url !== 'string') return ''
+	let u = url.trim()
+	if (!u) return ''
+	const protoIdx = u.indexOf('://')
+	if (protoIdx > -1) {
+		// 绝对地址：只取 hash 路由部分（H5 统一 hash 模式）
+		const hashIdx = u.indexOf('#/')
+		u = hashIdx > -1 ? u.slice(hashIdx + 1) : ''
+	}
+	if (!u) return ''
+	if (u.charAt(0) !== '/') u = '/' + u
+	return u
+}
+
+/**
+ * 当前页面的完整路径（含 query）。
+ * H5 优先从 location.hash 取，能保住 ?admin_id=1 这类参数；
+ * 其它端退回 currentPath()。
+ */
+export function currentFullPath() {
+	if (typeof window !== 'undefined') {
+		try {
+			const hash = window.location.hash || ''
+			const i = hash.indexOf('#/')
+			if (i >= 0) {
+				const p = hash.slice(i + 1)
+				if (p.charAt(0) === '/') return p
+			}
+		} catch (e) {}
+	}
+	return currentPath()
+}
+
+/**
+ * 构造带 redirect 的登录门页地址（仅 H5 生效）。
+ * 登录成功后可凭 redirect 回到触发登录前所在的页面。
+ * 小程序端保持原行为（页面栈由平台托管，不需要手动回跳）。
+ * @param {string} target 目标页面，缺省取当前页
+ */
+export function loginGateUrl(target) {
+	if (typeof window === 'undefined') return LOGIN_GATE_PAGE
+	const back = normalizeUrlKeepQuery(target || currentFullPath())
+	if (!back || back === LOGIN_GATE_PAGE) return LOGIN_GATE_PAGE
+	return LOGIN_GATE_PAGE + '?redirect=' + encodeURIComponent(back)
+}
+
 /** 该路径是否无需登录 */
 export function isAuthFree(path) {
 	const p = normalizePath(path)
@@ -248,8 +298,10 @@ export function isAuthFree(path) {
 /**
  * 前往主播登录页。登录页在白名单内，不会被守卫拦截。
  */
-export function goLoginPage() {
-	uni.navigateTo({ url: LOGIN_PAGE })
+export function goLoginPage(target) {
+	// H5 下把回跳目标透传给登录页，登录成功后由登录页回到原页面
+	const t = typeof window === 'undefined' ? '' : target
+	uni.navigateTo({ url: t ? LOGIN_PAGE + '?redirect=' + encodeURIComponent(t) : LOGIN_PAGE })
 }
 
 /**
@@ -337,9 +389,9 @@ export function guardCurrentPage() {
 		return
 	}
 
-	// 会话缺失/过期/失效且处于需登录页面 -> 去未登录页（getValidSession 已清缓存）
+	// 会话缺失/过期/失效且处于需登录页面 -> 去未登录页（带 redirect，登录后可回原页）
 	if (!session && !isAuthFree(path)) {
-		uni.reLaunch({ url: LOGIN_GATE_PAGE })
+		uni.reLaunch({ url: loginGateUrl(currentFullPath()) })
 	}
 }
 
@@ -362,9 +414,14 @@ export function installAuthGuard() {
 				}
 				const session = getValidSession()
 				if (!session && !isAuthFree(url)) {
-					// 已在落地页则忽略，避免重复 reLaunch
-					if (currentPath() === LOGIN_GATE_PAGE) return
-					return original.call(uni, { url: LOGIN_GATE_PAGE })
+					// 已在登录门页：只更新 redirect，避免静默丢弃本次目标
+					if (currentPath() === LOGIN_GATE_PAGE) {
+						const next = loginGateUrl(url)
+						if (next !== LOGIN_GATE_PAGE) return original.call(uni, { url: next })
+						return
+					}
+					// 未登录：带 redirect 去登录门页，登录成功后可回原页
+					return original.call(uni, { url: loginGateUrl(url) })
 				}
 				// 已登录学员访问管理员专属页（功能切换页/主播/客服工作台）-> 送回学员上传页
 				if (session && session.role === 'student' && isAdminOnlyPath(url)) {
@@ -406,6 +463,8 @@ export default {
 	clearLoginSession,
 	isAdminOnlyPath,
 	currentPath,
+	currentFullPath,
+	loginGateUrl,
 	isAuthFree,
 	goLoginPage,
 	enterWorkspace,

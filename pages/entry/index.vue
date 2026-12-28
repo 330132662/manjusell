@@ -122,6 +122,7 @@
 		ANCHOR_PAGE,
 		SERVICE_PAGE,
 		LOGIN_GATE_PAGE,
+		loginGateUrl,
 		STUDENT_UPLOAD_PAGE
 	} from '@/utils/auth'
 	import { getAdminEntries } from '@/api/index'
@@ -133,7 +134,7 @@
 		onLoad(options) {
 			// 本页为管理员专属功能切换页（主播/客服均为后台角色体系）
 			if (!isLogged()) {
-				uni.reLaunch({ url: LOGIN_GATE_PAGE })
+				uni.reLaunch({ url: loginGateUrl('/pages/entry/index') })
 				return
 			}
 			// 学员（微信登录、无后台角色组）无权进入，直接送学员上传页

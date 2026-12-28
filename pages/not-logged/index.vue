@@ -152,6 +152,7 @@
 <script>
 	import {
 		goLoginPage,
+		LOGIN_GATE_PAGE,
 		HOME_PAGE,
 		ENTRY_PAGE,
 		STUDENT_UPLOAD_PAGE,
@@ -196,25 +197,29 @@
 		},
 		// #endif
 		onLoad(options) {
+			// 登录后回跳目标（H5：守卫拦截 / 接口 401 跳转时携带的 redirect）
+			this.redirect = this.readRedirect(options)
 			// #ifdef H5
-			// 服务号网页授权回跳：URL 上带一次性 ticket，换登录态后直接进视频上传页
+			// 服务号网页授权回跳：URL 上带一次性 ticket，换登录态后回 redirect 或默认落地页
 			const ticket = this.readH5Ticket(options)
 			if (ticket) {
 				this.exchangeTicketAndGo(ticket)
 				return
 			}
 			// #endif
-			// 已登录管理员不应停留在公共页 -> 进功能选择页；
+			// 已登录管理员不应停留在公共页 -> 进功能选择页（有 redirect 则优先回原页）；
 			// 学员允许停留公共页（看公告/视频、分享、重新登录），不再强制弹回上传页
 			const session = getValidSession()
 			if (session && session.role === 'admin') {
 				uni.reLaunch({
-					url: HOME_PAGE
+					url: this.redirect || HOME_PAGE
 				})
 			}
 		},
 		data() {
 			return {
+				// 登录成功后的回跳目标（站内路径），空则走各身份的默认落地页
+				redirect: '',
 				expandedId: 0,
 				videoUrl: COS_VIDEO_URL,
 				videoPoster: COS_VIDEO_POSTER,
@@ -260,7 +265,8 @@
 				this.setFontScaleLevel(idx)
 			},
 			goAnchorLogin() {
-				goLoginPage()
+				// 把回跳目标带进账号密码登录页，登录成功后回到原页面（H5 生效）
+				goLoginPage(this.redirect)
 			},
 			onVideoError() {
 				uni.showToast({
@@ -421,6 +427,33 @@
 				})
 				// #endif
 			},
+			// 读取登录后回跳地址：优先路由参数，H5 再从 hash query 兜底。
+			// 只接受站内绝对路径，避免被构造成开放重定向。
+			readRedirect(options) {
+				let target = ''
+				try {
+					target = (options && options.redirect) || ''
+				} catch (e) {}
+				if (!target) {
+					// #ifdef H5
+					try {
+						const hash = window.location.hash || ''
+						const qIdx = hash.indexOf('?')
+						if (qIdx > -1) {
+							const params = new URLSearchParams(hash.substring(qIdx + 1))
+							target = params.get('redirect') || ''
+						}
+					} catch (e) {}
+					// #endif
+				}
+				if (!target) return ''
+				try {
+					target = decodeURIComponent(target)
+				} catch (e) {}
+				if (target.charAt(0) !== '/' || target.indexOf('//') === 0) return ''
+				if (target === LOGIN_GATE_PAGE) return ''
+				return target
+			},
 			readH5Ticket(options) {
 				// #ifdef H5
 				try {
@@ -454,7 +487,7 @@
 						if (res.openid) uni.setStorageSync('openid', res.openid)
 						if (res.union_id) uni.setStorageSync('union_id', res.union_id)
 						uni.reLaunch({
-							url: ENTRY_PAGE
+							url: this.redirect || ENTRY_PAGE
 						})
 						return
 					}
@@ -472,7 +505,7 @@
 						})
 					}
 					uni.reLaunch({
-						url: STUDENT_UPLOAD_PAGE
+						url: this.redirect || STUDENT_UPLOAD_PAGE
 					})
 				} catch (e) {
 					uni.showToast({
