@@ -1,354 +1,394 @@
 <template>
 	<page-shell>
-	<view class="page gf-page" :style="capsuleSafeStyle">
-		<watermark-overlay />
-		<view class="gf-topbar">
-			<view class="gf-back" @click="goBack">‹</view>
-			<view class="gf-topbar-mid">
-				<text class="gf-title">{{ meta.name }}填写</text>
-				<text class="gf-subtitle">{{ periodText }}</text>
+		<view class="page gf-page" :style="capsuleSafeStyle">
+			<watermark-overlay />
+			<view class="gf-topbar">
+				<view class="gf-back" @click="goBack">‹</view>
+				<view class="gf-topbar-mid">
+					<text class="gf-title">{{ meta.name }}填写</text>
+					<text class="gf-subtitle">{{ periodText }}</text>
+				</view>
+				<view class="topbar-holder"></view>
 			</view>
-			<view class="topbar-holder"></view>
-		</view>
 
-		<!-- 填写进度 / 最近保存时间：长表单全程可见 -->
-		<view v-if="!locked" class="form-progress">
-			<view class="fp-bar"><i :style="{ width: progressPercent + '%' }"></i></view>
-			<text class="fp-text">必填进度 {{ progressDone }}/{{ progressTotal }} · {{ savedText }}</text>
-		</view>
+			<!-- 填写进度 / 最近保存时间：长表单全程可见 -->
+			<view v-if="!locked" class="form-progress">
+				<view class="fp-bar"><i :style="{ width: progressPercent + '%' }"></i></view>
+				<text class="fp-text">必填进度 {{ progressDone }}/{{ progressTotal }} · {{ savedText }}</text>
+			</view>
 
-		<scroll-view scroll-y class="gf-scroll">
-			<view class="gf-pad">
-				<!-- 状态提示 -->
-				<view v-if="locked" class="gf-notice ink">
-					<text class="gf-notice-main">该{{ meta.name }}已于 {{ submittedAt || '—' }} 正式提交，已锁定不可修改。如需修改请联系主管退回。</text>
-				</view>
-				<view v-if="!locked && returnReason" class="gf-notice red">
-					<text class="gf-notice-main">主管退回原因：{{ returnReason }}，请修改后重新提交。</text>
-				</view>
-				<view v-if="!locked && localRestored" class="gf-notice">
-					<text class="gf-notice-main">已恢复上次未提交的本地草稿。</text>
-				</view>
-
-				<!-- 基本信息 -->
-				<view class="gf-card" :class="{ locked }">
-					<view class="gf-card-title">
-						<text>基本信息</text>
-						<text class="gf-card-title-sub">{{ meta.name }}</text>
+			<scroll-view scroll-y class="gf-scroll">
+				<view class="gf-pad">
+					<!-- 状态提示 -->
+					<view v-if="locked" class="gf-notice ink">
+						<text class="gf-notice-main">该{{ meta.name }}已于 {{ submittedAt || '—' }}
+							正式提交，已锁定不可修改。如需修改请联系主管退回。</text>
 					</view>
-					<view class="gf-field">
-						<text class="gf-label">
-							<text class="gf-req">*</text>{{ isPeriod ? (isWeek ? '周期（周）' : '周期（月）') : '日期' }}
-						</text>
-						<picker v-if="!locked && !isMonthly" mode="date" :value="form.date" @change="onDateChange">
-							<view class="pick-row">
-								<text class="pick-v">{{ form.date || (isWeek ? '选择周' : '选择日期') }}</text>
-								<text class="pick-arrow">›</text>
-							</view>
-						</picker>
-						<picker v-else-if="!locked && isMonthly" mode="date" fields="month" :value="monthValue" @change="onDateChange">
-							<view class="pick-row">
-								<text class="pick-v">{{ monthValue || '选择月' }}</text>
-								<text class="pick-arrow">›</text>
-							</view>
-						</picker>
-						<view v-else class="pick-row disabled">
-							<text class="pick-v">{{ isMonthly ? monthValue : form.date }}</text>
-						</view>
-						<text v-if="isPeriod" class="period-hint">{{ periodText }}</text>
+					<view v-if="!locked && returnReason" class="gf-notice red">
+						<text class="gf-notice-main">主管退回原因：{{ returnReason }}，请修改后重新提交。</text>
 					</view>
-					<view class="grid2">
-						<view class="gf-field">
-							<text class="gf-label">姓名</text>
-							<input class="gf-input" v-model="form.name" :disabled="locked" placeholder="主播姓名" />
-						</view>
-						<view class="gf-field">
-							<text class="gf-label">组别</text>
-							<picker mode="selector" :range="deptOptions" range-key="name" :value="deptIndex" :disabled="locked" @change="onTeamChange">
-								<view class="gf-input pick-view" :class="{ locked }">{{ teamLabel }}</view>
-							</picker>
-						</view>
+					<view v-if="!locked && localRestored" class="gf-notice">
+						<text class="gf-notice-main">已恢复上次未提交的本地草稿。</text>
 					</view>
-					<view v-if="canChangeTemplate" class="tpl-switch" @click="changeTemplate">更换汇报模板 ›</view>
-				</view>
 
-				<!-- ==================== 主播日报 ==================== -->
-				<template v-if="isAnchorFull">
-					<!-- 一、分场数据 -->
+					<!-- 基本信息 -->
 					<view class="gf-card" :class="{ locked }">
 						<view class="gf-card-title">
-							<text>一、分场数据</text>
-							<text v-if="!locked" class="card-act" @click="addSession">+ 增加场次</text>
+							<text>基本信息</text>
+							<text class="gf-card-title-sub">{{ meta.name }}</text>
 						</view>
-						<view v-for="(s, i) in form.sessions" :key="i" class="sess">
-							<view class="sess-head">
-								<text class="sess-title">场次 {{ i + 1 }}</text>
-								<text v-if="!locked && form.sessions.length > 1" class="sess-del" @click="removeSession(i)">删除</text>
+						<view class="gf-field">
+							<text class="gf-label">
+								<text class="gf-req">*</text>{{ isPeriod ? (isWeek ? '周期（周）' : '周期（月）') : '日期' }}
+							</text>
+							<picker v-if="!locked && !isMonthly" mode="date" :value="form.date" @change="onDateChange">
+								<view class="pick-row">
+									<text class="pick-v">{{ form.date || (isWeek ? '选择周' : '选择日期') }}</text>
+									<text class="pick-arrow">›</text>
+								</view>
+							</picker>
+							<picker v-else-if="!locked && isMonthly" mode="date" fields="month" :value="monthValue"
+								@change="onDateChange">
+								<view class="pick-row">
+									<text class="pick-v">{{ monthValue || '选择月' }}</text>
+									<text class="pick-arrow">›</text>
+								</view>
+							</picker>
+							<view v-else class="pick-row disabled">
+								<text class="pick-v">{{ isMonthly ? monthValue : form.date }}</text>
 							</view>
-							<view class="grid2">
-								<view class="gf-field">
-									<text class="gf-label">账号</text>
-									<input class="gf-input" v-model="s.account" :disabled="locked" placeholder="直播账号" />
-								</view>
-								<view class="gf-field">
-									<text class="gf-label">场次</text>
-									<input class="gf-input" v-model="s.time" :disabled="locked" placeholder="6:25-9:20" />
-								</view>
+							<text v-if="isPeriod" class="period-hint">{{ periodText }}</text>
+						</view>
+						<view class="grid2">
+							<view class="gf-field">
+								<text class="gf-label">姓名</text>
+								<input class="gf-input" v-model="form.name" :disabled="locked" placeholder="姓名" />
 							</view>
 							<view class="gf-field">
-								<text class="gf-label">平台</text>
-								<view class="gf-chips">
-									<view
-										v-for="p in platformOptions"
-										:key="p"
-										class="gf-chip"
-										:class="{ on: s.platform === p, disabled: locked }"
-										@click="toggleSession(s, 'platform', p)"
-									>{{ p }}</view>
-								</view>
+								<text class="gf-label">组别</text>
+								<picker mode="selector" :range="deptOptions" range-key="name" :value="deptIndex"
+									:disabled="locked" @change="onTeamChange">
+									<view class="gf-input pick-view" :class="{ locked }">{{ teamLabel }}</view>
+								</picker>
 							</view>
-							<view class="gf-field">
-								<text class="gf-label">是否带货</text>
-								<view class="gf-chips">
-									<view
-										v-for="x in salesOptions"
-										:key="x"
-										class="gf-chip"
-										:class="{ on: s.sales === x, disabled: locked }"
-										@click="toggleSession(s, 'sales', x)"
-									>{{ x }}</view>
-								</view>
+						</view>
+						<view v-if="canChangeTemplate" class="tpl-switch" @click="changeTemplate">更换汇报模板 ›</view>
+					</view>
+
+					<!-- ==================== 日报 ==================== -->
+					<template v-if="isAnchorFull">
+						<!-- 一、分场数据 -->
+						<view class="gf-card" :class="{ locked }">
+							<view class="gf-card-title">
+								<text>一、分场数据</text>
+								<text v-if="!locked" class="card-act" @click="addSession">+ 增加场次</text>
 							</view>
-							<view class="grid3">
-								<view class="gf-field">
-									<text class="gf-label">上播场观</text>
-									<input class="gf-input" type="number" v-model="s.openView" :disabled="locked" placeholder="0" />
+							<view v-for="(s, i) in form.sessions" :key="i" class="sess">
+								<view class="sess-head">
+									<text class="sess-title">场次 {{ i + 1 }}</text>
+									<text v-if="!locked && form.sessions.length > 1" class="sess-del"
+										@click="removeSession(i)">删除</text>
+								</view>
+								<view class="grid2">
+									<view class="gf-field">
+										<text class="gf-label">账号</text>
+										<input class="gf-input" v-model="s.account" :disabled="locked"
+											placeholder="直播账号" />
+									</view>
+									<view class="gf-field">
+										<text class="gf-label">场次</text>
+										<input class="gf-input" v-model="s.time" :disabled="locked"
+											placeholder="6:25-9:20" />
+									</view>
 								</view>
 								<view class="gf-field">
-									<text class="gf-label">下播场观</text>
-									<input class="gf-input" type="number" v-model="s.closeView" :disabled="locked" placeholder="0" />
+									<text class="gf-label">平台</text>
+									<view class="gf-chips">
+										<view v-for="p in platformOptions" :key="p" class="gf-chip"
+											:class="{ on: s.platform === p, disabled: locked }"
+											@click="toggleSession(s, 'platform', p)">{{ p }}</view>
+									</view>
 								</view>
 								<view class="gf-field">
-									<text class="gf-label">下播在线人数</text>
-									<input class="gf-input" type="number" v-model="s.onlineEnd" :disabled="locked" placeholder="0" />
+									<text class="gf-label">是否带货</text>
+									<view class="gf-chips">
+										<view v-for="x in salesOptions" :key="x" class="gf-chip"
+											:class="{ on: s.sales === x, disabled: locked }"
+											@click="toggleSession(s, 'sales', x)">{{ x }}</view>
+									</view>
 								</view>
-								<view class="gf-field">
-									<text class="gf-label">GMV(元)</text>
-									<input class="gf-input" type="number" v-model="s.gmv" :disabled="locked" placeholder="0" />
-								</view>
-								<view class="gf-field">
-									<text class="gf-label">单量</text>
-									<input class="gf-input" type="number" v-model="s.orders" :disabled="locked" placeholder="0" />
-								</view>
-								<view class="gf-field">
-									<text class="gf-label">转化率（自动）</text>
-									<view class="calc-box">
-										<text class="calc-v">{{ sessionConv(s) || '—' }}</text>
+								<view class="grid3">
+									<view class="gf-field">
+										<text class="gf-label">上播场观</text>
+										<input class="gf-input" type="number" v-model="s.openView" :disabled="locked"
+											placeholder="0" />
+									</view>
+									<view class="gf-field">
+										<text class="gf-label">下播场观</text>
+										<input class="gf-input" type="number" v-model="s.closeView" :disabled="locked"
+											placeholder="0" />
+									</view>
+									<view class="gf-field">
+										<text class="gf-label">下播在线人数</text>
+										<input class="gf-input" type="number" v-model="s.onlineEnd" :disabled="locked"
+											placeholder="0" />
+									</view>
+									<view class="gf-field">
+										<text class="gf-label">GMV(元)</text>
+										<input class="gf-input" type="number" v-model="s.gmv" :disabled="locked"
+											placeholder="0" />
+									</view>
+									<view class="gf-field">
+										<text class="gf-label">单量</text>
+										<input class="gf-input" type="number" v-model="s.orders" :disabled="locked"
+											placeholder="0" />
+									</view>
+									<view class="gf-field">
+										<text class="gf-label">转化率（自动）</text>
+										<view class="calc-box">
+											<text class="calc-v">{{ sessionConv(s) || '—' }}</text>
+										</view>
 									</view>
 								</view>
 							</view>
 						</view>
-					</view>
 
-					<!-- 二、目标达成 -->
-					<view class="gf-card" :class="{ locked }">
-						<view class="gf-card-title"><text>二、目标达成</text></view>
-						<view class="sub-label">当日</view>
-						<view class="grid3">
-							<view class="gf-field">
-								<text class="gf-label">目标单数</text>
-								<input class="gf-input" type="number" v-model="form.dayTargetOrders" :disabled="locked" placeholder="0" />
+						<!-- 二、目标达成 -->
+						<view class="gf-card" :class="{ locked }">
+							<view class="gf-card-title"><text>二、目标达成</text></view>
+							<view class="sub-label">当日</view>
+							<view class="grid3">
+								<view class="gf-field">
+									<text class="gf-label">目标单数</text>
+									<input class="gf-input" type="number" v-model="form.dayTargetOrders"
+										:disabled="locked" placeholder="0" />
+								</view>
+								<view class="gf-field">
+									<text class="gf-label">完成单数</text>
+									<input class="gf-input" type="number" v-model="form.dayDoneOrders"
+										:disabled="locked" placeholder="0" />
+								</view>
+								<view class="gf-field">
+									<text class="gf-label">单数达成率</text>
+									<view class="calc-box">
+										<text
+											class="calc-v">{{ rate(form.dayDoneOrders, form.dayTargetOrders) || '—' }}</text>
+									</view>
+								</view>
+								<view class="gf-field">
+									<text class="gf-label">目标GMV</text>
+									<input class="gf-input" type="number" v-model="form.dayTargetGmv" :disabled="locked"
+										placeholder="0" />
+								</view>
+								<view class="gf-field">
+									<text class="gf-label">完成GMV</text>
+									<input class="gf-input" type="number" v-model="form.dayDoneGmv" :disabled="locked"
+										placeholder="0" />
+								</view>
+								<view class="gf-field">
+									<text class="gf-label">GMV达成率</text>
+									<view class="calc-box">
+										<text
+											class="calc-v">{{ rate(form.dayDoneGmv, form.dayTargetGmv) || '—' }}</text>
+									</view>
+								</view>
 							</view>
-							<view class="gf-field">
-								<text class="gf-label">完成单数</text>
-								<input class="gf-input" type="number" v-model="form.dayDoneOrders" :disabled="locked" placeholder="0" />
+							<view class="sub-label">月度</view>
+							<view class="grid3">
+								<view class="gf-field">
+									<text class="gf-label">目标单数</text>
+									<input class="gf-input" type="number" v-model="form.monthTargetOrders"
+										:disabled="locked" placeholder="0" />
+								</view>
+								<view class="gf-field">
+									<text class="gf-label">完成单数</text>
+									<input class="gf-input" type="number" v-model="form.monthDoneOrders"
+										:disabled="locked" placeholder="0" />
+								</view>
+								<view class="gf-field">
+									<text class="gf-label">单数达成率</text>
+									<view class="calc-box">
+										<text
+											class="calc-v">{{ rate(form.monthDoneOrders, form.monthTargetOrders) || '—' }}</text>
+									</view>
+								</view>
+								<view class="gf-field">
+									<text class="gf-label">目标GMV(万)</text>
+									<input class="gf-input" type="number" v-model="form.monthTargetGmv"
+										:disabled="locked" placeholder="0" />
+								</view>
+								<view class="gf-field">
+									<text class="gf-label">完成GMV</text>
+									<input class="gf-input" type="number" v-model="form.monthDoneGmv" :disabled="locked"
+										placeholder="0" />
+								</view>
+								<view class="gf-field">
+									<text class="gf-label">GMV达成率</text>
+									<view class="calc-box">
+										<text
+											class="calc-v">{{ rate(form.monthDoneGmv, form.monthTargetGmv) || '—' }}</text>
+									</view>
+								</view>
 							</view>
+						</view>
+
+						<!-- 合规自检 -->
+						<view class="gf-card" :class="{ locked }">
+							<view class="gf-card-title"><text>合规自检</text></view>
 							<view class="gf-field">
-								<text class="gf-label">单数达成率</text>
-								<view class="calc-box">
-									<text class="calc-v">{{ rate(form.dayDoneOrders, form.dayTargetOrders) || '—' }}</text>
+								<text class="gf-label">有无极限词 / 导语 / 违规提醒</text>
+								<view class="gf-chips">
+									<view v-for="c in complianceOptions" :key="c" class="gf-chip"
+										:class="{ on: form.compliance === c, disabled: locked }"
+										@click="toggleCompliance(c)">{{ c }}</view>
 								</view>
 							</view>
 							<view class="gf-field">
-								<text class="gf-label">目标GMV</text>
-								<input class="gf-input" type="number" v-model="form.dayTargetGmv" :disabled="locked" placeholder="0" />
-							</view>
-							<view class="gf-field">
-								<text class="gf-label">完成GMV</text>
-								<input class="gf-input" type="number" v-model="form.dayDoneGmv" :disabled="locked" placeholder="0" />
-							</view>
-							<view class="gf-field">
-								<text class="gf-label">GMV达成率</text>
-								<view class="calc-box">
-									<text class="calc-v">{{ rate(form.dayDoneGmv, form.dayTargetGmv) || '—' }}</text>
-								</view>
+								<text class="gf-label">说明</text>
+								<input class="gf-input" v-model="form.complianceNote" :disabled="locked"
+									placeholder="如有违规提醒，请填写具体情况" />
 							</view>
 						</view>
-						<view class="sub-label">月度</view>
-						<view class="grid3">
-							<view class="gf-field">
-								<text class="gf-label">目标单数</text>
-								<input class="gf-input" type="number" v-model="form.monthTargetOrders" :disabled="locked" placeholder="0" />
-							</view>
-							<view class="gf-field">
-								<text class="gf-label">完成单数</text>
-								<input class="gf-input" type="number" v-model="form.monthDoneOrders" :disabled="locked" placeholder="0" />
-							</view>
-							<view class="gf-field">
-								<text class="gf-label">单数达成率</text>
-								<view class="calc-box">
-									<text class="calc-v">{{ rate(form.monthDoneOrders, form.monthTargetOrders) || '—' }}</text>
-								</view>
-							</view>
-							<view class="gf-field">
-								<text class="gf-label">目标GMV(万)</text>
-								<input class="gf-input" type="number" v-model="form.monthTargetGmv" :disabled="locked" placeholder="0" />
-							</view>
-							<view class="gf-field">
-								<text class="gf-label">完成GMV</text>
-								<input class="gf-input" type="number" v-model="form.monthDoneGmv" :disabled="locked" placeholder="0" />
-							</view>
-							<view class="gf-field">
-								<text class="gf-label">GMV达成率</text>
-								<view class="calc-box">
-									<text class="calc-v">{{ rate(form.monthDoneGmv, form.monthTargetGmv) || '—' }}</text>
-								</view>
-							</view>
-						</view>
-					</view>
 
-					<!-- 合规自检 -->
+						<!-- 三、四、五、复盘与计划 -->
+						<view class="gf-card" :class="{ locked }">
+							<view class="gf-card-title"><text>复盘与计划</text></view>
+							<view class="gf-field">
+								<text class="gf-label">三、今日工作总结</text>
+								<textarea class="gf-textarea ta-tall" v-model="form.summary" :disabled="locked"
+									:maxlength="2000" placeholder="直播过程遇到的问题总结" />
+							</view>
+							<view class="gf-field">
+								<text class="gf-label">四、明日工作计划</text>
+								<textarea class="gf-textarea ta-tall" v-model="form.plan" :disabled="locked"
+									:maxlength="2000" placeholder="明天需要提升哪方面，或者单目标" />
+							</view>
+							<view class="gf-field">
+								<text class="gf-label">五、亮点话术记录</text>
+								<textarea class="gf-textarea ta-tall" v-model="form.highlights" :disabled="locked"
+									:maxlength="2000" placeholder="自己直播过程中产生，或者从其它直播间学习的亮点话术" />
+							</view>
+						</view>
+
+						<!-- 下播检查 -->
+						<view class="gf-card" :class="{ locked }">
+							<view class="gf-card-title"><text>下播检查</text></view>
+							<view class="gf-field">
+								<text class="gf-label">下播设备检查</text>
+								<input class="gf-input" v-model="form.deviceCheck" :disabled="locked"
+									placeholder="如：已完成（已关设备，空调，物料归位）" />
+							</view>
+							<view class="gf-field">
+								<text class="gf-label">组长复核</text>
+								<input class="gf-input" v-model="form.leaderReview" :disabled="locked"
+									placeholder="组长复核意见（选填）" />
+							</view>
+						</view>
+					</template>
+
+					<!-- ==================== 简洁日报 ==================== -->
+					<template v-else-if="isSimple">
+						<view class="gf-card" :class="{ locked }">
+							<view class="gf-card-title"><text>日报内容</text><text class="gf-card-title-sub">简洁日报</text>
+							</view>
+							<view class="gf-field">
+								<text class="gf-label"><text class="gf-req">*</text>今日工作总结/收获</text>
+								<textarea class="gf-textarea ta-tall" v-model="form.summary" :disabled="locked"
+									:maxlength="2000" placeholder="今日完成了什么、结果如何、有什么收获或复盘" />
+							</view>
+							<view class="gf-field">
+								<text class="gf-label"><text class="gf-req">*</text>明日工作计划</text>
+								<textarea class="gf-textarea ta-tall" v-model="form.plan" :disabled="locked"
+									:maxlength="2000" placeholder="明天计划推进的事项与目标" />
+							</view>
+							<view class="gf-field">
+								<text class="gf-label">需要的支持</text>
+								<textarea class="gf-textarea" v-model="form.support" :disabled="locked"
+									:maxlength="2000" placeholder="需要哪些资源/协同/支持，没有可填“无”" />
+							</view>
+							<view class="gf-field">
+								<text class="gf-label">其他</text>
+								<textarea class="gf-textarea" v-model="form.other" :disabled="locked" :maxlength="1000"
+									placeholder="其他需要补充说明的内容（选填）" />
+							</view>
+						</view>
+					</template>
+
+					<!-- ==================== 周报 / 月报 ==================== -->
+					<template v-else>
+						<view class="gf-card" :class="{ locked }">
+							<view class="gf-card-title"><text>{{ scopeWord }}总结与计划</text><text
+									class="gf-card-title-sub">{{ meta.name }}</text></view>
+							<view class="gf-field">
+								<text class="gf-label"><text class="gf-req">*</text>{{ scopeWord }}工作总结/收获</text>
+								<textarea class="gf-textarea ta-tall" v-model="form.summary" :disabled="locked"
+									:maxlength="2000" :placeholder="scopeWord + '完成了什么、结果如何、有什么收获或复盘'" />
+							</view>
+							<view class="gf-field">
+								<text class="gf-label">{{ scopeWord }}目标达成</text>
+								<textarea class="gf-textarea" v-model="form.goalAchievement" :disabled="locked"
+									:maxlength="2000" :placeholder="scopeWord + '目标完成情况（数据/结果）'" />
+							</view>
+							<view class="sub-divider">{{ nextWord }}计划</view>
+							<view class="gf-field">
+								<text class="gf-label"><text class="gf-req">*</text>{{ nextWord }}工作计划</text>
+								<textarea class="gf-textarea ta-tall" v-model="form.plan" :disabled="locked"
+									:maxlength="2000" :placeholder="nextWord + '计划推进的事项与目标'" />
+							</view>
+							<view class="gf-field">
+								<text class="gf-label">{{ nextWord }}重点</text>
+								<textarea class="gf-textarea" v-model="form.nextFocus" :disabled="locked"
+									:maxlength="2000" :placeholder="nextWord + '需要重点突破/关注的事项'" />
+							</view>
+							<view class="gf-field">
+								<text class="gf-label">需要的支持</text>
+								<textarea class="gf-textarea" v-model="form.support" :disabled="locked"
+									:maxlength="2000" placeholder="需要哪些资源/协同/支持，没有可填“无”" />
+							</view>
+						</view>
+					</template>
+
+					<!-- 附件（四模板共用） -->
 					<view class="gf-card" :class="{ locked }">
-						<view class="gf-card-title"><text>合规自检</text></view>
-						<view class="gf-field">
-							<text class="gf-label">有无极限词 / 导语 / 违规提醒</text>
-							<view class="gf-chips">
-								<view
-									v-for="c in complianceOptions"
-									:key="c"
-									class="gf-chip"
-									:class="{ on: form.compliance === c, disabled: locked }"
-									@click="toggleCompliance(c)"
-								>{{ c }}</view>
-							</view>
+						<view class="gf-card-title">
+							<text>附件</text>
+							<text class="gf-card-title-sub">选填</text>
 						</view>
-						<view class="gf-field">
-							<text class="gf-label">说明</text>
-							<input class="gf-input" v-model="form.complianceNote" :disabled="locked" placeholder="如有违规提醒，请填写具体情况" />
-						</view>
+						<daily-attachment v-model="form.attachments" :locked="locked" />
 					</view>
 
-					<!-- 三、四、五、复盘与计划 -->
-					<view class="gf-card" :class="{ locked }">
-						<view class="gf-card-title"><text>复盘与计划</text></view>
-						<view class="gf-field">
-							<text class="gf-label">三、今日工作总结</text>
-							<textarea class="gf-textarea ta-tall" v-model="form.summary" :disabled="locked" :maxlength="2000" placeholder="直播过程遇到的问题总结" />
-						</view>
-						<view class="gf-field">
-							<text class="gf-label">四、明日工作计划</text>
-							<textarea class="gf-textarea ta-tall" v-model="form.plan" :disabled="locked" :maxlength="2000" placeholder="明天需要提升哪方面，或者单目标" />
-						</view>
-						<view class="gf-field">
-							<text class="gf-label">五、亮点话术记录</text>
-							<textarea class="gf-textarea ta-tall" v-model="form.highlights" :disabled="locked" :maxlength="2000" placeholder="自己直播过程中产生，或者从其它直播间学习的亮点话术" />
-						</view>
-					</view>
-
-					<!-- 下播检查 -->
-					<view class="gf-card" :class="{ locked }">
-						<view class="gf-card-title"><text>下播检查</text></view>
-						<view class="gf-field">
-							<text class="gf-label">下播设备检查</text>
-							<input class="gf-input" v-model="form.deviceCheck" :disabled="locked" placeholder="如：已完成（已关设备，空调，物料归位）" />
-						</view>
-						<view class="gf-field">
-							<text class="gf-label">组长复核</text>
-							<input class="gf-input" v-model="form.leaderReview" :disabled="locked" placeholder="组长复核意见（选填）" />
-						</view>
-					</view>
-				</template>
-
-				<!-- ==================== 简洁日报 ==================== -->
-				<template v-else-if="isSimple">
-					<view class="gf-card" :class="{ locked }">
-						<view class="gf-card-title"><text>日报内容</text><text class="gf-card-title-sub">简洁日报</text></view>
-						<view class="gf-field">
-							<text class="gf-label"><text class="gf-req">*</text>今日工作总结/收获</text>
-							<textarea class="gf-textarea ta-tall" v-model="form.summary" :disabled="locked" :maxlength="2000" placeholder="今日完成了什么、结果如何、有什么收获或复盘" />
-						</view>
-						<view class="gf-field">
-							<text class="gf-label"><text class="gf-req">*</text>明日工作计划</text>
-							<textarea class="gf-textarea ta-tall" v-model="form.plan" :disabled="locked" :maxlength="2000" placeholder="明天计划推进的事项与目标" />
-						</view>
-						<view class="gf-field">
-							<text class="gf-label">需要的支持</text>
-							<textarea class="gf-textarea" v-model="form.support" :disabled="locked" :maxlength="2000" placeholder="需要哪些资源/协同/支持，没有可填“无”" />
-						</view>
-						<view class="gf-field">
-							<text class="gf-label">其他</text>
-							<textarea class="gf-textarea" v-model="form.other" :disabled="locked" :maxlength="1000" placeholder="其他需要补充说明的内容（选填）" />
-						</view>
-					</view>
-				</template>
-
-				<!-- ==================== 周报 / 月报 ==================== -->
-				<template v-else>
-					<view class="gf-card" :class="{ locked }">
-						<view class="gf-card-title"><text>{{ scopeWord }}总结与计划</text><text class="gf-card-title-sub">{{ meta.name }}</text></view>
-						<view class="gf-field">
-							<text class="gf-label"><text class="gf-req">*</text>{{ scopeWord }}工作总结/收获</text>
-							<textarea class="gf-textarea ta-tall" v-model="form.summary" :disabled="locked" :maxlength="2000" :placeholder="scopeWord + '完成了什么、结果如何、有什么收获或复盘'" />
-						</view>
-						<view class="gf-field">
-							<text class="gf-label">{{ scopeWord }}目标达成</text>
-							<textarea class="gf-textarea" v-model="form.goalAchievement" :disabled="locked" :maxlength="2000" :placeholder="scopeWord + '目标完成情况（数据/结果）'" />
-						</view>
-						<view class="sub-divider">{{ nextWord }}计划</view>
-						<view class="gf-field">
-							<text class="gf-label"><text class="gf-req">*</text>{{ nextWord }}工作计划</text>
-							<textarea class="gf-textarea ta-tall" v-model="form.plan" :disabled="locked" :maxlength="2000" :placeholder="nextWord + '计划推进的事项与目标'" />
-						</view>
-						<view class="gf-field">
-							<text class="gf-label">{{ nextWord }}重点</text>
-							<textarea class="gf-textarea" v-model="form.nextFocus" :disabled="locked" :maxlength="2000" :placeholder="nextWord + '需要重点突破/关注的事项'" />
-						</view>
-						<view class="gf-field">
-							<text class="gf-label">需要的支持</text>
-							<textarea class="gf-textarea" v-model="form.support" :disabled="locked" :maxlength="2000" placeholder="需要哪些资源/协同/支持，没有可填“无”" />
-						</view>
-					</view>
-				</template>
-
-				<!-- 附件（四模板共用） -->
-				<view class="gf-card" :class="{ locked }">
-					<view class="gf-card-title">
-						<text>附件</text>
-						<text class="gf-card-title-sub">选填</text>
-					</view>
-					<daily-attachment v-model="form.attachments" :locked="locked" />
+					<text v-if="!locked" class="gf-hint gf-hint-c">可先「保存草稿」后继续编辑；「正式提交」后将锁定。</text>
+					<text v-else class="gf-hint gf-hint-c">已提交的汇报不可修改，如需修改请联系主管退回。</text>
 				</view>
+			</scroll-view>
 
-				<text v-if="!locked" class="gf-hint gf-hint-c">可先「保存草稿」后继续编辑；「正式提交」后将锁定。</text>
-				<text v-else class="gf-hint gf-hint-c">已提交的汇报不可修改，如需修改请联系主管退回。</text>
+			<view class="gf-foot">
+				<template v-if="!locked">
+					<view class="gf-btn gf-btn-ghost" :class="{ disabled: saving || submitting }" @click="onReset">重置
+					</view>
+					<view class="gf-btn gf-btn-ghost" :class="{ disabled: saving || submitting }" @click="onSaveDraft">
+						{{ saving ? '保存中…' : '保存草稿' }}
+					</view>
+					<view class="gf-btn gf-btn-primary" :class="{ disabled: saving || submitting }" @click="onSubmit">
+						{{ submitting ? '提交中…' : '正式提交' }}
+					</view>
+				</template>
+				<view v-else class="gf-btn gf-btn-ghost disabled">已提交（不可修改）</view>
 			</view>
-		</scroll-view>
-
-		<view class="gf-foot">
-			<template v-if="!locked">
-				<view class="gf-btn gf-btn-ghost" :class="{ disabled: saving || submitting }" @click="onReset">重置</view>
-				<view class="gf-btn gf-btn-ghost" :class="{ disabled: saving || submitting }" @click="onSaveDraft">{{ saving ? '保存中…' : '保存草稿' }}</view>
-				<view class="gf-btn gf-btn-primary" :class="{ disabled: saving || submitting }" @click="onSubmit">{{ submitting ? '提交中…' : '正式提交' }}</view>
-			</template>
-			<view v-else class="gf-btn gf-btn-ghost disabled">已提交（不可修改）</view>
 		</view>
-	</view>
 	</page-shell>
 </template>
 
 <script>
-	import { getMyDailyReport, saveDailyDraft, submitDailyReport, getDailyReportDeptOptions } from '@/api/dailyReport'
-	import { getAnchorUserinfo } from '@/api/index'
+	import {
+		getMyDailyReport,
+		saveDailyDraft,
+		submitDailyReport,
+		getDailyReportDeptOptions
+	} from '@/api/dailyReport'
+	import {
+		getAnchorUserinfo
+	} from '@/api/index'
 	import {
 		isTemplateKey,
 		getTemplateMeta,
@@ -364,7 +404,9 @@
 		achieveRate,
 		sessionConv
 	} from '@/utils/daily-report'
-	import { goBack } from '@/utils/nav'
+	import {
+		goBack
+	} from '@/utils/nav'
 
 	export default {
 		data() {
@@ -382,7 +424,10 @@
 				saving: false,
 				submitting: false,
 				lastSavedAt: 0,
-				deptOptions: [{ id: 0, name: '未分组' }],
+				deptOptions: [{
+					id: 0,
+					name: '未分组'
+				}],
 				platformOptions: ['视频号', '抖音', '小红书', '快手'],
 				salesOptions: ['带货', '不带货'],
 				complianceOptions: ['无', '有']
@@ -477,7 +522,10 @@
 					const d = await getDailyReportDeptOptions()
 					const list = (d && Array.isArray(d.list)) ? d.list : []
 					if (list.length) {
-						this.deptOptions = list.map((x) => ({ id: Number(x.id) || 0, name: String(x.name || '') }))
+						this.deptOptions = list.map((x) => ({
+							id: Number(x.id) || 0,
+							name: String(x.name || '')
+						}))
 					}
 				} catch (e) {
 					// 拉取失败保留默认「未分组」，不阻断填写
@@ -500,19 +548,21 @@
 				this.form.team_name = hit.name
 			},
 			_applyLoad(q) {
-			const tpl = q && q.template ? String(q.template) : ''
-			if (!isTemplateKey(tpl)) {
-				uni.redirectTo({ url: '/pages/anchor-daily-report/index' })
-				return
-			}
-			this.tplKey = tpl
-			this.form = createDefaultForm(tpl)
-			const rawDate = q && q.date ? String(q.date).slice(0, 10) : ''
-			const startDate = this.normDate(rawDate || periodDefaultDate(tpl))
-			this.form.date = startDate
-			this.activeDate = startDate
-			this.init(rawDate ? startDate : '')
-		},
+				const tpl = q && q.template ? String(q.template) : ''
+				if (!isTemplateKey(tpl)) {
+					uni.redirectTo({
+						url: '/pages/anchor-daily-report/index'
+					})
+					return
+				}
+				this.tplKey = tpl
+				this.form = createDefaultForm(tpl)
+				const rawDate = q && q.date ? String(q.date).slice(0, 10) : ''
+				const startDate = this.normDate(rawDate || periodDefaultDate(tpl))
+				this.form.date = startDate
+				this.activeDate = startDate
+				this.init(rawDate ? startDate : '')
+			},
 			sessionConv,
 			rate: achieveRate,
 			goBack() {
@@ -603,7 +653,10 @@
 				const key = this.tplKey
 				const anchor = this.normDate(date)
 				try {
-					const d = await getMyDailyReport({ report_date: anchor, template_key: key })
+					const d = await getMyDailyReport({
+						report_date: anchor,
+						template_key: key
+					})
 					if (!d || !d.exists) {
 						this.resetRemoteState()
 						return 'none'
@@ -624,7 +677,10 @@
 					this.hasRemoteRecord = true
 					this.localRestored = false
 					if (notify) {
-						uni.showToast({ title: '已载入该期间的' + getTemplateMeta(key).name, icon: 'none' })
+						uni.showToast({
+							title: '已载入该期间的' + getTemplateMeta(key).name,
+							icon: 'none'
+						})
 					}
 					return 'found'
 				} catch (e) {
@@ -667,9 +723,15 @@
 						this.activeDate = next
 						this.localRestored = false
 						this.prefillName()
-						uni.showToast({ title: '该期间暂无记录，可开始填写', icon: 'none' })
+						uni.showToast({
+							title: '该期间暂无记录，可开始填写',
+							icon: 'none'
+						})
 					} else if (state === 'found') {
-						uni.showToast({ title: '已载入该期间的' + getTemplateMeta(this.tplKey).name, icon: 'none' })
+						uni.showToast({
+							title: '已载入该期间的' + getTemplateMeta(this.tplKey).name,
+							icon: 'none'
+						})
 					} else {
 						this.form.date = prevDate
 					}
@@ -708,7 +770,9 @@
 					success: (res) => {
 						if (!res.confirm) return
 						this.persistLocalDraft()
-						uni.redirectTo({ url: '/pages/anchor-daily-report/index' })
+						uni.redirectTo({
+							url: '/pages/anchor-daily-report/index'
+						})
 					}
 				})
 			},
@@ -736,15 +800,27 @@
 					this.hasRemoteRecord = true
 					this.localRestored = false
 					this.lastSavedAt = Date.now()
-					uni.showToast({ title: '草稿已保存 ' + this.savedText.replace('上次保存 ', ''), icon: 'success' })
+					uni.showToast({
+						title: '草稿已保存 ' + this.savedText.replace('上次保存 ', ''),
+						icon: 'success'
+					})
 				} catch (e) {
-					uni.showToast({ title: '已暂存本机 ' + this.savedText.replace('上次保存 ', '') + '，后端未同步', icon: 'none' })
+					uni.showToast({
+						title: '已暂存本机 ' + this.savedText.replace('上次保存 ', '') + '，后端未同步',
+						icon: 'none'
+					})
 				} finally {
 					this.saving = false
 				}
 			},
 			onSubmit() {
-				if (this.locked || this.saving || this.submitting) return
+				if (this.locked || this.saving || this.submitting) {
+					uni.showToast({
+						title: "哎呀 稍等一下 "
+					})
+					return
+				}
+
 				const err = validateReport(this.tplKey, this.form)
 				if (err) {
 					// 长表单校验失败给出明确弹窗，并引导回到未完成处，避免只闪一下 toast
@@ -756,22 +832,31 @@
 					})
 					return
 				}
-				const periodLine = this.isPeriod ? '期间：' + (this.isWeek ? formatReportPeriod('weekly', this.form.date) : this.monthValue) : '日期：' + (this.form.date || '')
+				const periodLine = this.isPeriod ? '期间：' + (this.isWeek ? formatReportPeriod('weekly', this.form.date) :
+					this.monthValue) : '日期：' + (this.form.date || '')
 				const attachCount = (this.form && this.form.attachments && this.form.attachments.length) || 0
 				const content = [
 					'模板：' + this.meta.name,
 					periodLine,
-					'必填完成度：' + this.progressDone + '/' + this.progressTotal + '（' + this.progressPercent + '%）' + (attachCount ? ' · 附件 ' + attachCount + ' 个' : ''),
+					'必填完成度：' + this.progressDone + '/' + this.progressTotal + '（' + this.progressPercent + '%）' + (
+						attachCount ? ' · 附件 ' + attachCount + ' 个' : ''),
 					'',
 					'提交后将锁定，不能再修改或重复提交；如需修改需主管退回。'
 				].join('\n')
+				console.log("aaaaaaa");
 				uni.showModal({
 					title: '确认正式提交？',
 					content,
 					confirmText: '确认提交',
-					cancelText: '再检查一下',
+					cancelText: '再次检查',
 					success: (res) => {
 						if (res.confirm) this.doSubmit()
+					},
+					fail: (fail) => {
+						console.warn(fail);
+						uni.showToast({
+							title: "" + fail.String
+						})
 					}
 				})
 			},
@@ -785,7 +870,10 @@
 					this.submittedAt = (d && d.submit_at) || ''
 					this.returnReason = ''
 					this.clearLocalDraft()
-					uni.showToast({ title: '已正式提交', icon: 'success' })
+					uni.showToast({
+						title: '已正式提交',
+						icon: 'success'
+					})
 				} catch (e) {
 					/* 失败提示已由 request 层统一 toast */
 				} finally {
@@ -809,7 +897,10 @@
 						this.activeDate = this.form.date || periodDefaultDate(key)
 						this.clearLocalDraft()
 						this.prefillName()
-						uni.showToast({ title: '已重置', icon: 'none' })
+						uni.showToast({
+							title: '已重置',
+							icon: 'none'
+						})
 					}
 				})
 			}
