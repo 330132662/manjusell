@@ -6,3 +6,4 @@ unpackage
 tests/node_modules/
 coverage/
 .vite/
+/.openidea/

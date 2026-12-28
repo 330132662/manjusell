@@ -54,7 +54,16 @@ export const SERVICE_ANALYSIS_PAGE = '/pages/wxkf-analysis/index'
 export const LOGIN_PAGE = '/pages/anchor-login/index'
 
 // 无需登录即可访问的页面（算法按完整路径匹配）
-const AUTH_FREE_PAGES = [LOGIN_GATE_PAGE, LOGIN_PAGE, '/pages/contact-teacher/index', '/pages/anchor-mine/index']
+// pagesWeb/portal：H5 混编首页，仅承载入口，不含业务数据，允许未登录访问
+// pagesWeb/year-end：年度趣味总结，公开分享落地页（后端接口 noLogin/noAuth）
+const AUTH_FREE_PAGES = [
+	LOGIN_GATE_PAGE,
+	LOGIN_PAGE,
+	'/pages/contact-teacher/index',
+	'/pages/anchor-mine/index',
+	'/pagesWeb/portal/index',
+	'/pagesWeb/year-end/index'
+]
 
 /* ===================== 双凭证存储（管理员 / 学员分离） =====================
  * - admin_token：后台体系凭证（/admin/user/login 账号密码登录，

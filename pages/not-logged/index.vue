@@ -69,7 +69,9 @@
 						<text class="login-card-desc">排班开播 · 客户服务</text>
 						<!-- <text class="login-hint">请使用账号密码登录，登录后方可进入工作台</text> -->
 					</view>
-
+					<view class="login-card" @click="publicPage()">
+						鼎耀AI教育公众站点-->
+					</view>
 					<!-- <text class="gf-hint gf-hint-c">浏览公告无需登录；如需相关操作，请从上方入口登录。</text> -->
 
 					<!-- ===== 底部：视频播放器（COS 视频，不自动播放） ===== -->
@@ -237,6 +239,15 @@
 			}
 		},
 		methods: {
+			publicPage() {
+				uni.navigateTo({
+					url: "/pagesWeb/portal/index",
+					fail: (f) => {
+						// 小程序端该页面未注册（#ifdef H5 已排除），会走到这里，属预期
+						console.warn('[portal] 跳转失败', f)
+					}
+				})
+			},
 			toggleNotice(id) {
 				this.expandedId = this.expandedId === id ? 0 : id
 			},
