@@ -67,6 +67,23 @@ const AUTH_FREE_PAGES = [
 	'/pages/profile-center/index'
 ]
 
+/* ===================== 登录态互通放行门闩 =====================
+ * H5 落地可能带一次性票据（sso_code），换登录态是异步请求，这段时间本地还没有会话。
+ * 若不放行守卫，刚进来的用户会被立刻踢去未登录页，票据白白作废。
+ * 换票期间放行；换票结束后由调用方重跑守卫或重载页面（见 utils/sso.js）。
+ */
+let ssoPending = false
+
+/** 进入 / 退出「登录态互通换票中」状态 */
+export function setSsoPending(v) {
+	ssoPending = !!v
+}
+
+/** 当前是否正在换票（换票期间守卫一律放行） */
+export function isSsoPending() {
+	return ssoPending
+}
+
 /* ===================== 双凭证存储（管理员 / 学员分离） =====================
  * - admin_token：后台体系凭证（/admin/user/login 账号密码登录，
  *   或微信登录时后端按角色组识别出管理员签发的 admin_token）
@@ -373,6 +390,8 @@ export function shouldBlock(url) {
 export function guardCurrentPage() {
 	const path = currentPath()
 	if (!path) return
+	// 登录态互通换票中：先放行，等换票结束由调用方重载页面/重跑守卫
+	if (ssoPending) return
 	const session = getValidSession()
 
 	// 主播账号登录页：无论微信 unionid 是否绑定管理员、本地是否已有有效会话，
@@ -410,6 +429,8 @@ export function installAuthGuard() {
 
 			const guarded = function (options = {}) {
 				const url = typeof options === 'string' ? options : options && options.url
+				// 登录态互通换票中：放行本次跳转（换票完成后调用方会重载页面并重跑守卫）
+				if (ssoPending) return original.call(uni, options)
 				// 目标就是主播登录页：无论当前会话/unionid 绑定状态，直接放行，不改写目标
 				if (normalizePath(url) === LOGIN_PAGE) {
 					return original.call(uni, options)
@@ -474,5 +495,7 @@ export default {
 	backToEntry,
 	shouldBlock,
 	guardCurrentPage,
-	installAuthGuard
+	installAuthGuard,
+	setSsoPending,
+	isSsoPending
 }

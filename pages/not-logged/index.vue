@@ -176,6 +176,7 @@
 		// 头像/昵称不再强制：uni.login 拿到 code 换 unionid 即算登录成功。
 		// saveStudentProfile / wxUpload 保留在 api 中供后续「完善资料」入口使用，此处不再调用。
 	} from '@/api'
+	import { createSsoTicket } from '@/utils/sso'
 
 	export default {
 		// #ifdef MP-WEIXIN
@@ -216,10 +217,20 @@
 				})
 			}
 		},
+		onShow() {
+			// #ifdef MP-WEIXIN
+			// 跳转外部小程序必须由点击手势同步触发，票据只能提前取好；
+			// 票据 60 秒有效，页面每次展示时预取一次即可（未登录时方法内部直接跳过）。
+			this.prefetchSsoCode()
+			// #endif
+		},
 		data() {
 			return {
 				// 登录成功后的回跳目标（站内路径），空则走各身份的默认落地页
 				redirect: '',
+				// 跳转学员小程序用的一次性票据及取票时间（票据 60 秒过期）
+				ssoCode: '',
+				ssoCodeAt: 0,
 				expandedId: 0,
 				videoUrl: COS_VIDEO_URL,
 				videoPoster: COS_VIDEO_POSTER,
@@ -284,6 +295,25 @@
 				this.h5StudentLogin()
 				// #endif
 			},
+			// 预取登录态互通票据：点击「学员中心」时同步拼进 path，实现跳过去就是登录态
+			prefetchSsoCode() {
+				this.ssoCode = ''
+				this.ssoCodeAt = 0
+				if (!getValidSession()) return
+				createSsoTicket('miniapp').then((code) => {
+					this.ssoCode = code || ''
+					this.ssoCodeAt = Date.now()
+				}).catch((e) => {
+					// 取票失败不阻断跳转，目标端按未登录自己走登录流程
+					console.warn('[sso] 预取票据失败', (e && e.message) || e)
+				})
+			},
+			// 票据有效期 60 秒，留 5 秒余量，避免拿到临界过期的票据
+			pickSsoCode() {
+				if (!this.ssoCode || !this.ssoCodeAt) return ''
+				if (Date.now() - this.ssoCodeAt > 55 * 1000) return ''
+				return this.ssoCode
+			},
 			// 跳转换独立学员端小程序。必须由点击手势同步触发，不能放进 setTimeout / await 之后。
 			openStudentMiniApp() {
 				if (this.studentOpening) return
@@ -296,8 +326,10 @@
 				}
 				this.studentOpening = true
 				const basePath = STUDENT_MINI_APP_PATH || ''
-				const joiner = basePath.indexOf('?') >= 0 ? '&' : '?'
-				const path = basePath ? (basePath + joiner + 'from=' + STUDENT_MINI_APP_SOURCE) : ''
+				const query = ['from=' + STUDENT_MINI_APP_SOURCE]
+				const code = this.pickSsoCode()
+				if (code) query.push('sso_code=' + encodeURIComponent(code))
+				const path = basePath ? (basePath + (basePath.indexOf('?') >= 0 ? '&' : '?') + query.join('&')) : ''
 				uni.navigateToMiniProgram({
 					appId: STUDENT_MINI_APP_ID,
 					path,

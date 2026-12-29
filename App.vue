@@ -1,12 +1,24 @@
 <script>
 	import { guardCurrentPage } from '@/utils/auth'
+	import { readH5SsoCode, consumeH5SsoCode } from '@/utils/sso'
 
 	export default {
 		onLaunch: function() {
 			console.log('鼎耀服务平台uni启动成功')
+			this.setupUpdateManager()
+			// #ifdef H5
+			// 从学员小程序带票据落地：先换登录态（换票期间守卫放行），成功后会重载当前页
+			const ssoCode = readH5SsoCode()
+			if (ssoCode) {
+				consumeH5SsoCode(ssoCode).then((ok) => {
+					// 换票成功时页面已重载，这里只处理失败：按未登录继续走常规守卫
+					if (!ok) guardCurrentPage()
+				})
+				return
+			}
+			// #endif
 			// 冷启动兜底：未登录直达需登录页时跳未登录页
 			guardCurrentPage()
-			this.setupUpdateManager()
 		},
 		onShow: function() {
 			console.log('应用显示')

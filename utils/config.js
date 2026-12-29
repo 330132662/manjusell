@@ -49,7 +49,8 @@ export const COS_VIDEO_TITLE = '鼎耀AI'
 // 【待填】留空时点击入口只提示"学员中心小程序未配置"，不会跳转；填好后重新编译即可生效。
 export const STUDENT_MINI_APP_ID = 'wxdac5af4d16bbd6fc'
 // 目标页面路径：留空则打开目标小程序首页；如需指定页面写成 'pages/index/index'（可带 ?from=xxx 参数）。
-export const STUDENT_MINI_APP_PATH = ''
+// 登录态互通需要把票据拼进 path，留空则无法带参数，因此这里显式写目标小程序首页（与留空等效）。
+export const STUDENT_MINI_APP_PATH = 'pages/index/index'
 // 目标版本：develop=开发版 / trial=体验版 / release=正式版。
 // 注意：仅当本工作台是开发版或体验版时该参数有效；本工作台为正式版时微信强制打开目标正式版。
 export const STUDENT_MINI_APP_ENV_VERSION = 'release'

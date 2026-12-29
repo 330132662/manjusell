@@ -1,6 +1,6 @@
 // 通用请求封装
 import { BASE_URL, API_SECRET } from '@/utils/config'
-import { LOGIN_GATE_PAGE, clearLoginSession, getValidSession, touchLoginSession, loginGateUrl, currentFullPath } from '@/utils/auth'
+import { LOGIN_GATE_PAGE, clearLoginSession, getValidSession, touchLoginSession, loginGateUrl, currentFullPath, isSsoPending } from '@/utils/auth'
 // 命名导出：api 层需要拼接完整 URL 时使用（如 wxkf 媒体地址）；default 导出中仍保留，向后兼容
 export { BASE_URL }
 import aesEncrypt from '@/utils/aes'
@@ -129,6 +129,14 @@ function makeAuthError() {
   return err
 }
 
+/** 换票进行中的占位错误：不弹提示、不熔断，等页面重载后重发 */
+function makePendingError() {
+  const err = new Error('登录态同步中')
+  err.errType = 'auth'
+  err.ssoPending = true
+  return err
+}
+
 /**
  * 构造鉴权请求头（Authorization + apiverify）
  * 供 uni.downloadFile / uni.request 等无法走 request 封装的场景复用（如带鉴权下载媒体文件）
@@ -150,8 +158,11 @@ export function authHeader() {
  * @returns {Promise<any>} 约定后端返回结构: { code: 0, data: ..., message: '' }
  */
 function request(options) {
-  const { url, method = 'GET', data = {}, header = {}, silent401 = false } = options
+  const { url, method = 'GET', data = {}, header = {}, silent401 = false, silent = false } = options
   const authFree = isApiMatch(url, AUTH_FREE_APIS)
+  // 登录态互通换票中：此时还没有本会话凭证，业务请求先静默失败，避免 401 熔断把
+  // 刚带票据进来的用户直接踢回未登录页（换票完成后调用方会重载页面重发请求）。
+  if (isSsoPending() && !authFree) return Promise.reject(makePendingError())
   // 熔断态：拦截后续业务请求，不再发起网络请求（登录链路 / 静默鉴权页除外）
   if (unauthorized && !authFree && !silent401) return Promise.reject(makeAuthError())
   const token = pickToken(url)
@@ -197,7 +208,9 @@ function request(options) {
           err.statusCode = res.statusCode
           err.url = url
           err.data = body && body.data
-          if (errType === 'permission' && !silent401) {
+          if (silent) {
+            // 静默请求（登录态互通换票/生成小程序码）：失败由调用方降级处理，不打扰用户
+          } else if (errType === 'permission' && !silent401) {
             // 权限不足：页面级 / 全局弹窗给出路（复制权限信息发给管理员），不再只 toast
             showPermissionGuide(rawMsg)
           } else {
@@ -213,7 +226,7 @@ function request(options) {
         e.rawMessage = raw
         e.statusCode = 0
         e.url = url
-        uni.showToast({ title: e.message, icon: 'none' })
+        if (!silent) uni.showToast({ title: e.message, icon: 'none' })
         reject(e)
       }
     })
@@ -225,6 +238,8 @@ export const post = (url, data, header) => request({ url, method: 'POST', data, 
 /** 静默鉴权请求：401 不触发全局熔断（免登录白名单页用） */
 export const getSilent = (url, data, header) => request({ url, method: 'GET', data, header, silent401: true })
 export const postSilent = (url, data, header) => request({ url, method: 'POST', data, header, silent401: true })
+/** 完全静默请求：业务失败也不弹提示（登录态互通换票等由调用方自行降级的场景） */
+export const postQuiet = (url, data, header) => request({ url, method: 'POST', data, header, silent401: true, silent: true })
 
 /**
  * 文件上传（multipart/form-data）
