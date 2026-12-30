@@ -1,6 +1,6 @@
 <template>
 	<page-shell>
-		<view class="page gf-page" :style="capsuleSafeStyle">
+		<view class="page gf-page ny-chat" :class="{ 'ny-skin': nySkin }" :style="capsuleSafeStyle">
 			<watermark-overlay />
 			<!-- 聊天头 -->
 			<view class="chat-head">
@@ -24,6 +24,13 @@
 					<view class="ch-act" @click="openCustomerSheet">资</view>
 					<view class="ch-act" @click="openSessionSheet">操作</view>
 				</view>
+			</view>
+
+			<!-- 元旦限定节日横幅 -->
+			<view v-if="nySkin" class="ny-strip compact">
+				<text class="ny-strip-ico">🏮</text>
+				<text class="ny-strip-text">元旦限定 · 2027 新年快乐</text>
+				<text class="ny-strip-ico">🏮</text>
 			</view>
 
 			<!-- 客户状态栏：自动回复开关 + 备注 -->
@@ -659,6 +666,7 @@
 	import {
 		kfOrderStatusGfClass
 	} from '@/utils/wxkf-order'
+	import { isNewYearSkinOn } from '@/utils/festival'
 
 	const ALL_KEY = '__all__'
 	const SEARCH_CONTEXT = 2
@@ -669,6 +677,8 @@
 	export default {
 		data() {
 			return {
+				// 元旦限定皮肤开关（取消方式见 utils/festival.js）
+				nySkin: isNewYearSkinOn(),
 				ALL_KEY,
 				externalUserId: '',
 				nickname: '访客',
@@ -3779,5 +3789,235 @@
 
 	.kf-sheet-switch {
 		flex-shrink: 0;
+	}
+
+	/* ============================================================
+	 * 元旦限定皮肤 · 会话详情（根节点带 .ny-skin 时生效）
+	 * ============================================================ */
+	.ny-skin.ny-chat .chat-head {
+		position: relative;
+		overflow: hidden;
+		padding-bottom: 22rpx;
+		border-bottom: 0;
+		background: linear-gradient(150deg, #c62f26 0%, #a8231c 54%, #8f1b17 100%);
+		box-shadow: 0 8rpx 22rpx rgba(168, 35, 28, 0.26);
+	}
+
+	.ny-skin.ny-chat .chat-head::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 0;
+		bottom: 0;
+		background:
+			radial-gradient(circle at 84% 22%, rgba(255, 220, 140, 0.42) 0%, rgba(255, 220, 140, 0) 34%),
+			radial-gradient(circle at 10% 84%, rgba(255, 220, 140, 0.24) 0%, rgba(255, 220, 140, 0) 32%);
+		pointer-events: none;
+		z-index: 0;
+	}
+
+	.ny-skin.ny-chat .chat-head::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 5rpx;
+		background: linear-gradient(90deg, #d8a550 0%, #fff0c8 24%, #d8a550 50%, #fff0c8 76%, #d8a550 100%);
+		z-index: 1;
+	}
+
+	.ny-skin.ny-chat .chat-head > view,
+	.ny-skin.ny-chat .chat-head > text {
+		position: relative;
+		z-index: 2;
+	}
+
+	.ny-skin.ny-chat .chat-head .gf-back {
+		color: #fff0cf;
+		border-color: rgba(255, 224, 160, 0.72);
+		background: rgba(255, 240, 214, 0.14);
+	}
+
+	.ny-skin.ny-chat .ch-avatar {
+		border: 2rpx solid #e3bc7c;
+		border-radius: 14rpx;
+		box-sizing: border-box;
+		background: linear-gradient(160deg, #d8453a 0%, #a8231c 100%);
+	}
+
+	.ny-skin.ny-chat .ch-name {
+		color: #fff3d6;
+		text-shadow: 0 3rpx 10rpx rgba(80, 10, 8, 0.42);
+	}
+
+	.ny-skin.ny-chat .ch-id {
+		color: rgba(255, 238, 208, 0.82);
+	}
+
+	.ny-skin.ny-chat .ch-act {
+		color: #ffe9b8;
+		border-color: rgba(255, 224, 160, 0.72);
+		background: rgba(255, 240, 214, 0.12);
+	}
+
+	.ny-skin.ny-chat .ch-off-tag {
+		color: #ffe1a8;
+		border-color: rgba(255, 225, 168, 0.62);
+		background: rgba(255, 240, 214, 0.12);
+	}
+
+	.ny-skin.ny-chat .cust-bar {
+		margin-top: 10rpx;
+		background: #fffbf2;
+		border-color: rgba(216, 165, 80, 0.58);
+		border-radius: 16rpx;
+		box-shadow: 0 4rpx 12rpx rgba(168, 35, 28, 0.07);
+	}
+
+	.ny-skin.ny-chat .cust-bar-label {
+		color: #7a5a44;
+	}
+
+	.ny-skin.ny-chat .session-bar {
+		border-bottom-color: rgba(216, 165, 80, 0.35);
+	}
+
+	.ny-skin.ny-chat .sess-chip {
+		background: #fffbf2;
+		border-color: rgba(216, 165, 80, 0.55);
+		color: #7a5a44;
+	}
+
+	.ny-skin.ny-chat .sess-chip.on {
+		color: #fff3d6;
+		background: linear-gradient(180deg, #d8453a 0%, #a8231c 100%);
+		border-color: #f1cc80;
+		box-shadow: 0 4rpx 10rpx rgba(168, 35, 28, 0.22);
+	}
+
+	.ny-skin.ny-chat .sess-chip.on .sess-unread {
+		color: #ffe9b8;
+	}
+
+	.ny-skin.ny-chat .msg-search {
+		background: #fffbf2;
+		border-color: rgba(216, 165, 80, 0.58);
+		border-radius: 14rpx;
+	}
+
+	.ny-skin.ny-chat .msg-search-input {
+		color: #3b2a1f;
+	}
+
+	.ny-skin.ny-chat .msg-scroll {
+		background-color: #f7ead8;
+		background-image:
+			radial-gradient(80% 26% at 12% 4%, rgba(216, 165, 80, 0.22) 0%, rgba(216, 165, 80, 0) 70%),
+			radial-gradient(70% 24% at 92% 18%, rgba(194, 46, 37, 0.12) 0%, rgba(194, 46, 37, 0) 72%),
+			radial-gradient(90% 30% at 50% 106%, rgba(168, 35, 28, 0.12) 0%, rgba(168, 35, 28, 0) 72%);
+	}
+
+	.ny-skin.ny-chat .load-earlier {
+		color: #b02a20;
+	}
+
+	.ny-skin.ny-chat .session-divider {
+		color: #9a4b2c;
+		background: rgba(255, 243, 218, 0.92);
+		border: 1rpx solid rgba(216, 165, 80, 0.55);
+	}
+
+	.ny-skin.ny-chat .msg-bubble {
+		background: #fffbf2;
+		border-color: rgba(216, 165, 80, 0.48);
+		box-shadow: 0 4rpx 12rpx rgba(168, 35, 28, 0.06);
+	}
+
+	.ny-skin.ny-chat .msg-bubble.mine {
+		background: linear-gradient(160deg, #cf3a2e 0%, #b0231c 100%);
+		border-color: rgba(242, 204, 128, 0.78);
+		box-shadow: 0 6rpx 16rpx rgba(168, 35, 28, 0.22);
+	}
+
+	.ny-skin.ny-chat .msg-bubble.mine .msg-text {
+		color: #fff6e6;
+	}
+
+	.ny-skin.ny-chat .msg-bubble.mine .msg-quote {
+		background: rgba(255, 240, 214, 0.14);
+		border-left-color: #f2cc80;
+	}
+
+	.ny-skin.ny-chat .msg-bubble.mine .msg-quote-who {
+		color: #ffe1a8;
+	}
+
+	.ny-skin.ny-chat .msg-bubble.mine .msg-quote-text {
+		color: rgba(255, 246, 230, 0.86);
+	}
+
+	.ny-skin.ny-chat .msg-bubble.mine .msg-voice,
+	.ny-skin.ny-chat .msg-bubble.mine .menu-head,
+	.ny-skin.ny-chat .msg-bubble.mine .menu-tail,
+	.ny-skin.ny-chat .msg-bubble.mine .media-ph,
+	.ny-skin.ny-chat .msg-bubble.mine .video-play {
+		color: #fff6e6;
+	}
+
+	.ny-skin.ny-chat .msg-bubble.mine .voice-ico,
+	.ny-skin.ny-chat .msg-bubble.mine .voice-asr {
+		color: #ffe1a8;
+	}
+
+	.ny-skin.ny-chat .msg-bubble.mine .voice-asr {
+		border-left-color: rgba(255, 236, 206, 0.42);
+	}
+
+	.ny-skin.ny-chat .msg-bubble.mine .file-name,
+	.ny-skin.ny-chat .msg-bubble.mine .link-title {
+		color: #fff6e6;
+	}
+
+	.ny-skin.ny-chat .msg-bubble.mine .file-size,
+	.ny-skin.ny-chat .msg-bubble.mine .link-desc,
+	.ny-skin.ny-chat .msg-bubble.mine .link-url {
+		color: rgba(255, 244, 226, 0.82);
+	}
+
+	.ny-skin.ny-chat .msg-bubble.mine .menu-item {
+		color: #ffe1a8;
+		border-color: rgba(255, 225, 168, 0.55);
+	}
+
+	.ny-skin.ny-chat .msg-meta,
+	.ny-skin.ny-chat .msg-recalled {
+		color: #a2835c;
+	}
+
+	.ny-skin.ny-chat .chat-foot {
+		background: #fffaf0;
+		border-top: 2rpx solid rgba(216, 165, 80, 0.62);
+		box-shadow: 0 -6rpx 16rpx rgba(168, 35, 28, 0.06);
+	}
+
+	.ny-skin.ny-chat .tool-btn {
+		color: #7a5340;
+		border-color: rgba(216, 165, 80, 0.58);
+		background: #fffdf8;
+	}
+
+	.ny-skin.ny-chat .msg-input {
+		background: #fffdf8;
+		border-color: rgba(216, 165, 80, 0.58);
+		border-radius: 14rpx;
+	}
+
+	.ny-skin.ny-chat .send-btn {
+		border-radius: 999rpx;
+		border: 1rpx solid #e3bc7c;
+		background: linear-gradient(180deg, #d8453a 0%, #a8231c 100%);
+		box-shadow: 0 6rpx 14rpx rgba(168, 35, 28, 0.26);
 	}
 </style>

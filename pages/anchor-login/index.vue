@@ -1,26 +1,51 @@
 <template>
 	<page-shell>
-	<view class="page gf-page" :style="capsuleSafeStyle">
-		<!-- ===== 顶栏 ===== -->
-		<view class="gf-topbar">
-			<view class="gf-back" @click="goBack">‹</view>
+	<view class="page gf-page ny-login" :class="{ 'ny-skin': nySkin }" :style="capsuleSafeStyle">
+		<!-- ===== 顶栏（元旦限定：红金主视觉） ===== -->
+		<view class="gf-topbar ny-login-hero">
+			<view class="gf-back ny-back" @click="goBack">‹</view>
 			<view class="gf-topbar-mid">
-				<text class="gf-title">账号登录</text>
-				<text class="gf-subtitle">工作台 · 账号密码登录</text>
+				<text v-if="nySkin" class="ny-hero-kicker">2027 · 新年快乐</text>
+				<text class="gf-title ny-hero-title">账号登录</text>
+				<text class="gf-subtitle ny-hero-sub">工作台 · 账号密码登录</text>
+				<view v-if="nySkin" class="ny-hero-tags">
+					<text class="ny-hero-tag">🏮 元旦限定</text>
+					<text class="ny-hero-tag">✦ 遇见更好的自己 ✦</text>
+				</view>
 			</view>
 			<view class="topbar-holder"></view>
+			<template v-if="nySkin">
+				<view class="ny-lantern ny-lantern-l">
+					<view class="ny-lantern-line"></view>
+					<view class="ny-lantern-cap"></view>
+					<view class="ny-lantern-body"><text class="ny-lantern-word">元</text></view>
+					<view class="ny-lantern-cap"></view>
+					<view class="ny-lantern-tassel"></view>
+				</view>
+				<view class="ny-lantern ny-lantern-r">
+					<view class="ny-lantern-line"></view>
+					<view class="ny-lantern-cap"></view>
+					<view class="ny-lantern-body"><text class="ny-lantern-word">旦</text></view>
+					<view class="ny-lantern-cap"></view>
+					<view class="ny-lantern-tassel"></view>
+				</view>
+				<text class="ny-hero-plum p1">❀</text>
+				<text class="ny-hero-plum p2">❀</text>
+				<text class="ny-hero-plum p3">❀ ✦ ❀</text>
+			</template>
 		</view>
 
 		<scroll-view scroll-y class="gf-scroll">
 			<view class="gf-pad">
 				<view class="gf-notice">
+					<text v-if="nySkin" class="ny-notice-ico">🏮</text>
 					<text class="gf-notice-main">请使用账号登录，登录后即可签到开播、查看排班与业绩工资。</text>
 				</view>
 
 				<view class="gf-card form-card">
 					<view class="gf-card-title">
-						<text>登录信息</text>
-						<text class="gf-seal">登</text>
+						<text><text v-if="nySkin" class="ny-card-flower">❀</text>登录信息</text>
+						<text class="gf-seal" :class="{ 'ny-seal-wide': nySkin }">{{ nySkin ? '元旦限定' : '登' }}</text>
 					</view>
 
 					<view class="gf-field">
@@ -99,6 +124,10 @@
 					</button>
 				</view>
 
+				<view v-if="nySkin" class="ny-login-foot">
+					<text>— 元旦快乐 · 2027 —</text>
+				</view>
+
 				<!-- <text class="gf-hint gf-hint-c">登录即代表同意工作台相关约定</text> -->
 			</view>
 		</scroll-view>
@@ -119,8 +148,10 @@ import {
 import { goBack as navBack } from '@/utils/nav'
 import { HOME_PAGE, setLoginSession, normalizeAdminToken } from '@/utils/auth'
 import { resetUnauthorized } from '@/utils/request'
+import { isNewYearSkinOn } from '@/utils/festival'
 
 const REMEMBER_KEY = 'anchor_remember'
+const nySkin = isNewYearSkinOn()
 
 const username = ref('')
 const password = ref('')
@@ -581,5 +612,236 @@ function goBack() {
 		text-align: center;
 		font-size: 24rpx;
 		color: $gf-cinnabar;
+	}
+
+	/* ============================================================
+	 * 元旦限定皮肤 · 登录页（根节点带 .ny-skin 时生效，关闭开关即还原）
+	 * ============================================================ */
+	.ny-skin.ny-login {
+		background-color: #f7ead8;
+	}
+
+	.ny-skin.ny-login .ny-login-hero {
+		position: relative;
+		overflow: hidden;
+		padding-bottom: 34rpx;
+		border-bottom: 0;
+		background: linear-gradient(150deg, #c62f26 0%, #a8231c 52%, #8d1a16 100%);
+		box-shadow: 0 12rpx 28rpx rgba(168, 35, 28, 0.28);
+	}
+
+	.ny-skin.ny-login .ny-login-hero::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 0;
+		bottom: 0;
+		background:
+			radial-gradient(circle at 84% 20%, rgba(255, 220, 140, 0.46) 0%, rgba(255, 220, 140, 0) 36%),
+			radial-gradient(circle at 10% 80%, rgba(255, 220, 140, 0.28) 0%, rgba(255, 220, 140, 0) 34%),
+			radial-gradient(circle at 50% 128%, rgba(255, 183, 92, 0.38) 0%, rgba(255, 183, 92, 0) 56%);
+		z-index: 0;
+		pointer-events: none;
+	}
+
+	.ny-skin.ny-login .ny-login-hero::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 6rpx;
+		background-image: linear-gradient(90deg, #d8a550 0%, #fff0c8 22%, #d8a550 48%, #fff0c8 74%, #d8a550 100%);
+		opacity: 1;
+		z-index: 1;
+	}
+
+	.ny-skin.ny-login .ny-login-hero .ny-back,
+	.ny-skin.ny-login .ny-login-hero .gf-topbar-mid,
+	.ny-skin.ny-login .ny-login-hero .topbar-holder {
+		position: relative;
+		z-index: 3;
+	}
+
+	.ny-skin.ny-login .ny-back {
+		color: #fff0cf;
+		border-color: rgba(255, 224, 160, 0.72);
+		background: rgba(255, 240, 214, 0.14);
+	}
+
+	.ny-hero-kicker {
+		margin-bottom: 4rpx;
+		font-size: 21rpx;
+		font-weight: 600;
+		color: #f6d58f;
+		letter-spacing: 8rpx;
+	}
+
+	.ny-skin.ny-login .ny-hero-title {
+		font-size: 56rpx;
+		letter-spacing: 12rpx;
+		color: #fff3d6;
+		text-shadow: 0 4rpx 12rpx rgba(80, 10, 8, 0.45);
+	}
+
+	.ny-skin.ny-login .ny-hero-sub {
+		margin-top: 8rpx;
+		font-size: 22rpx;
+		color: rgba(255, 240, 214, 0.88);
+		letter-spacing: 4rpx;
+	}
+
+	.ny-hero-tags {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 12rpx;
+		margin-top: 14rpx;
+	}
+
+	.ny-hero-tag {
+		padding: 4rpx 16rpx;
+		border-radius: 999rpx;
+		font-size: 20rpx;
+		line-height: 1.5;
+		color: #ffe9b8;
+		letter-spacing: 2rpx;
+		background: rgba(255, 236, 196, 0.14);
+		border: 1rpx solid rgba(255, 224, 160, 0.65);
+	}
+
+	.ny-skin.ny-login .gf-pad {
+		padding-top: 26rpx;
+	}
+
+	.ny-skin.ny-login .gf-notice {
+		align-items: center;
+		padding: 14rpx 22rpx;
+		border-radius: 999rpx;
+		color: #8f2d24;
+		background: linear-gradient(90deg, rgba(255, 243, 218, 0.98) 0%, rgba(255, 235, 203, 0.95) 100%);
+		border: 1rpx solid rgba(216, 165, 80, 0.7);
+		box-shadow: 0 4rpx 12rpx rgba(168, 35, 28, 0.07);
+		margin-bottom: 24rpx;
+	}
+
+	.ny-notice-ico {
+		font-size: 26rpx;
+		line-height: 1.2;
+	}
+
+	.ny-skin.ny-login .form-card {
+		padding-top: 32rpx;
+		border: 2rpx solid #d8a550;
+		border-radius: 26rpx;
+		background: linear-gradient(180deg, #fffbf2 0%, #fff6e6 100%);
+		box-shadow: 0 0 0 4rpx rgba(216, 165, 80, 0.16), 0 14rpx 32rpx rgba(168, 35, 28, 0.12);
+	}
+
+	.ny-skin.ny-login .form-card::before {
+		width: 10rpx;
+		background: linear-gradient(180deg, #c22e25 0%, #d8a550 100%);
+	}
+
+	.ny-skin.ny-login .gf-card-title {
+		font-size: 32rpx;
+		color: #6b2a1c;
+	}
+
+	.ny-skin.ny-login .ny-seal-wide {
+		min-width: 0;
+		height: 42rpx;
+		padding: 0 14rpx;
+		border-radius: 999rpx;
+		font-size: 20rpx;
+		letter-spacing: 2rpx;
+		color: #ffe9b8;
+		background: linear-gradient(180deg, #d8453a 0%, #a8231c 100%);
+		border-color: #f1cc80;
+	}
+
+	.ny-skin.ny-login .gf-label {
+		color: #7a6554;
+		font-weight: 600;
+	}
+
+	.ny-skin.ny-login .gf-input {
+		background: #fffdf8;
+		border: 1rpx solid rgba(216, 165, 80, 0.6);
+		border-radius: 14rpx;
+	}
+
+	.ny-skin.ny-login .ph {
+		color: #b5a288;
+	}
+
+	.ny-skin.ny-login .captcha-box {
+		border-color: rgba(216, 165, 80, 0.55);
+		border-radius: 14rpx;
+		background: #fffdf8;
+	}
+
+	.ny-skin.ny-login .check {
+		border-color: rgba(216, 165, 80, 0.75);
+		border-radius: 999rpx;
+	}
+
+	.ny-skin.ny-login .check.on {
+		background: linear-gradient(180deg, #d8453a 0%, #a8231c 100%);
+		border-color: #d8a550;
+	}
+
+	.ny-skin.ny-login .remember-text {
+		color: #6e5a48;
+	}
+
+	.ny-skin.ny-login .btn-login {
+		height: 96rpx;
+		border-radius: 999rpx;
+		letter-spacing: 10rpx;
+		border: 2rpx solid #e3bc7c;
+		background: linear-gradient(180deg, #d8453a 0%, #b7271f 56%, #9a1a15 100%);
+		box-shadow: 0 10rpx 24rpx rgba(168, 35, 28, 0.34), inset 0 2rpx 0 rgba(255, 236, 196, 0.35);
+	}
+
+	.ny-skin.ny-login .other-divider {
+		color: #b08a54;
+	}
+
+	.ny-skin.ny-login .other-divider::before,
+	.ny-skin.ny-login .other-divider::after {
+		background: linear-gradient(90deg, rgba(216, 165, 80, 0), rgba(216, 165, 80, 0.55));
+	}
+
+	.ny-skin.ny-login .other-divider::after {
+		background: linear-gradient(90deg, rgba(216, 165, 80, 0.55), rgba(216, 165, 80, 0));
+	}
+
+	.ny-skin.ny-login .wx-tip {
+		color: #8a4a2a;
+	}
+
+	.ny-skin.ny-login .btn-wx {
+		height: 92rpx;
+		line-height: 92rpx;
+		border-radius: 999rpx;
+		background: #ffffff;
+		border: 2rpx solid #07c160;
+		box-shadow: 0 8rpx 20rpx rgba(7, 193, 96, 0.14);
+	}
+
+	.ny-skin.ny-login .error {
+		color: #b91f1a;
+		font-weight: 600;
+	}
+
+	.ny-login-foot {
+		padding: 26rpx 0 12rpx;
+		text-align: center;
+		font-family: 'STKaiti', 'Kaiti SC', 'KaiTi', '楷体', serif;
+		font-size: 22rpx;
+		letter-spacing: 5rpx;
+		color: #b08346;
 	}
 </style>

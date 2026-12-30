@@ -59,6 +59,8 @@
 	@import '@/uni.scss';
 	/* 国风视觉系统改为全局单份引入：避免每个页面 scoped style 重复编译导致主包膨胀 */
 	@import '@/styles/guofeng.scss';
+	/* 元旦限定皮肤（仅登录 / 消息列表 / 会话详情三页根节点 .ny-skin 生效） */
+	@import '@/styles/newyear.scss';
 	/* 适老化 5 档位根容器类：必须在 guofeng 之后，用更高权重覆盖字号/热区 */
 	@import '@/styles/a11y.scss';
 

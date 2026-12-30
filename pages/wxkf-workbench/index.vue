@@ -1,6 +1,6 @@
 ﻿<template>
 	<page-shell>
-	<view class="page gf-page" :style="capsuleSafeStyle">
+	<view class="page gf-page ny-workbench" :class="{ 'ny-skin': nySkin }" :style="capsuleSafeStyle">
 		<watermark-overlay />
 		<view class="gf-topbar">
 			<view class="gf-back" @click="goBack">‹</view>
@@ -11,6 +11,14 @@
 			<view class="topbar-holder">
 				<view class="more-btn" @click="toggleMore">···</view>
 			</view>
+		</view>
+
+		<!-- 元旦限定节日横幅 -->
+		<view v-if="nySkin" class="ny-strip">
+			<text class="ny-strip-ico">🏮</text>
+			<text class="ny-strip-text">元旦限定 · 2027 新年快乐</text>
+			<text class="ny-strip-sub">愿每场沟通都温暖如春</text>
+			<text class="ny-strip-ico">🏮</text>
 		</view>
 
 		<!-- 值班状态条：与 PC 后台共用后端状态源；临时关闭上下班功能，恢复时把 dutyFeatureEnable 改回 true -->
@@ -365,10 +373,13 @@
 		SERVICE_COZE_FALLBACK_PAGE
 	} from '@/utils/auth'
 	import { kfOrderStatusLabel, kfOrderStatusGfClass, KF_ORDER_STATUS_OPTIONS } from '@/utils/wxkf-order'
+	import { isNewYearSkinOn } from '@/utils/festival'
 
 	export default {
 		data() {
 			return {
+				// 元旦限定皮肤开关（取消方式见 utils/festival.js）
+				nySkin: isNewYearSkinOn(),
 				customers: [],
 				sessionPage: 1,
 				sessionPageSize: 20,
@@ -1228,5 +1239,192 @@
 		font-size: calc(var(--fs-caption) + 2rpx);
 		color: $gf-ink-3;
 		letter-spacing: 1rpx;
+	}
+
+	/* ============================================================
+	 * 元旦限定皮肤 · 消息列表（根节点带 .ny-skin 时生效）
+	 * ============================================================ */
+	.ny-skin.ny-workbench .gf-topbar {
+		position: relative;
+		overflow: hidden;
+		padding-bottom: 24rpx;
+		border-bottom: 0;
+		background: linear-gradient(150deg, #c62f26 0%, #a8231c 54%, #8f1b17 100%);
+		box-shadow: 0 8rpx 22rpx rgba(168, 35, 28, 0.26);
+	}
+
+	.ny-skin.ny-workbench .gf-topbar::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 0;
+		bottom: 0;
+		background:
+			radial-gradient(circle at 82% 24%, rgba(255, 220, 140, 0.42) 0%, rgba(255, 220, 140, 0) 34%),
+			radial-gradient(circle at 12% 84%, rgba(255, 220, 140, 0.24) 0%, rgba(255, 220, 140, 0) 32%);
+		pointer-events: none;
+		z-index: 0;
+	}
+
+	.ny-skin.ny-workbench .gf-topbar::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: 5rpx;
+		background-image: linear-gradient(90deg, #d8a550 0%, #fff0c8 24%, #d8a550 50%, #fff0c8 76%, #d8a550 100%);
+		opacity: 1;
+		z-index: 1;
+	}
+
+	.ny-skin.ny-workbench .gf-topbar-mid,
+	.ny-skin.ny-workbench .gf-back,
+	.ny-skin.ny-workbench .topbar-holder {
+		position: relative;
+		z-index: 2;
+	}
+
+	.ny-skin.ny-workbench .gf-title {
+		color: #fff3d6;
+		letter-spacing: 8rpx;
+		text-shadow: 0 3rpx 10rpx rgba(80, 10, 8, 0.42);
+	}
+
+	.ny-skin.ny-workbench .gf-subtitle {
+		color: rgba(255, 240, 214, 0.86);
+	}
+
+	.ny-skin.ny-workbench .gf-back {
+		color: #fff0cf;
+		border-color: rgba(255, 224, 160, 0.72);
+		background: rgba(255, 240, 214, 0.14);
+	}
+
+	.ny-skin.ny-workbench .more-btn {
+		color: #ffe9b8;
+		border-color: rgba(255, 224, 160, 0.72);
+		background: rgba(255, 240, 214, 0.14);
+	}
+
+	.ny-skin.ny-workbench .gf-duty-bar {
+		background: #fffbf2;
+		border-color: rgba(216, 165, 80, 0.55);
+		border-radius: 16rpx;
+		box-shadow: 0 4rpx 12rpx rgba(168, 35, 28, 0.06);
+	}
+
+	.ny-skin.ny-workbench .gf-duty-badge.is-2 {
+		background: #f7dcd2;
+	}
+
+	.ny-skin.ny-workbench .kf-tip {
+		background: #fffbf2;
+		border-color: rgba(216, 165, 80, 0.55);
+		border-radius: 18rpx;
+		box-shadow: 0 4rpx 12rpx rgba(168, 35, 28, 0.06);
+	}
+
+	.ny-skin.ny-workbench .kf-tip-title {
+		color: #8f2d24;
+	}
+
+	.ny-skin.ny-workbench .search-wrap {
+		background: #fffbf2;
+		border-color: rgba(216, 165, 80, 0.55);
+		border-radius: 14rpx;
+	}
+
+	.ny-skin.ny-workbench .act-btn {
+		background: #fffbf2;
+		border-color: rgba(216, 165, 80, 0.6);
+		border-radius: 14rpx;
+		color: #8f2d24;
+	}
+
+	.ny-skin.ny-workbench .act-btn.on {
+		color: #ffe9b8;
+		background: linear-gradient(180deg, #d8453a 0%, #a8231c 100%);
+		border-color: #f1cc80;
+		box-shadow: 0 4rpx 10rpx rgba(168, 35, 28, 0.24);
+	}
+
+	.ny-skin.ny-workbench .filter-tab {
+		background: #fffbf2;
+		border-color: rgba(216, 165, 80, 0.6);
+		color: #7a5a44;
+	}
+
+	.ny-skin.ny-workbench .filter-tab.on {
+		color: #fff3d6;
+		background: linear-gradient(180deg, #d8453a 0%, #a8231c 100%);
+		border-color: #f1cc80;
+		box-shadow: 0 4rpx 10rpx rgba(168, 35, 28, 0.22);
+		font-weight: 700;
+	}
+
+	.ny-skin.ny-workbench .filter-total {
+		color: #a07c4a;
+		font-weight: 600;
+	}
+
+	.ny-skin.ny-workbench .customer-card {
+		border: 1rpx solid rgba(216, 165, 80, 0.62);
+		border-radius: 22rpx;
+		background: linear-gradient(180deg, #fffdf7 0%, #fff8ec 100%);
+		box-shadow: 0 6rpx 18rpx rgba(168, 35, 28, 0.08);
+	}
+
+	.ny-skin.ny-workbench .customer-card::before {
+		width: 8rpx;
+		background: linear-gradient(180deg, #c22e25 0%, #d8a550 100%);
+	}
+
+	.ny-skin.ny-workbench .c-avatar {
+		border: 2rpx solid #e3bc7c;
+		border-radius: 16rpx;
+		box-sizing: border-box;
+	}
+
+	.ny-skin.ny-workbench .c-name {
+		color: #3b2a1f;
+	}
+
+	.ny-skin.ny-workbench .c-unread {
+		background: linear-gradient(180deg, #e04a3c 0%, #b0231c 100%);
+		border: 1rpx solid #f1cc80;
+		color: #fff6e6;
+	}
+
+	.ny-skin.ny-workbench .c-preview {
+		color: #8a7562;
+	}
+
+	.ny-skin.ny-workbench .c-time {
+		color: #b08a54;
+	}
+
+	.ny-skin.ny-workbench .chan-badge {
+		border-color: rgba(216, 165, 80, 0.65);
+		background: #fff7e8;
+	}
+
+	.ny-skin.ny-workbench .gf-tag-gold {
+		color: #8a5a18;
+		background: rgba(216, 165, 80, 0.18);
+		border-color: rgba(216, 165, 80, 0.55);
+	}
+
+	.ny-skin.ny-workbench .list-state {
+		color: #a2835c;
+	}
+
+	.ny-skin.ny-workbench .gf-state-ico {
+		color: rgba(194, 46, 37, 0.55);
+	}
+
+	.ny-skin.ny-workbench .gf-state-text {
+		color: #9a7d5d;
 	}
 </style>
